@@ -23,6 +23,7 @@ export function openUpgrade(sim: Sim) {
   }
   s.choices = pool.slice(0, 3);
   s.choosing = true;
+  sim.sfx('offer');
   sim.emit({
     type: 'upgrade-offer',
     reason,
@@ -42,7 +43,7 @@ export function chooseUpgrade(sim: Sim, i: number): boolean {
   const lv = (s.lv[u.id] = (s.lv[u.id] ?? 0) + 1);
   s.choosing = false;
   sim.banner(u.name, u.power && lv === 1 ? 'Novo poder desbloqueado' : 'Nível ' + lv, 1.8);
-  sim.sfx('lvl');
+  sim.sfx('pick');
   s.P.inv = Math.max(s.P.inv, 1);
   return true;
 }

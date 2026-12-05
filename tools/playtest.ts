@@ -28,7 +28,21 @@ watch(page);
 await page.goto(url);
 await page.waitForTimeout(1200);
 await shot(page, '01-menu');
+await page.click('#ctlBtn');
+await page.waitForTimeout(150);
+await shot(page, '01a-controls');
+await page.click('#ctlBack');
+// First "Jogar" plays the story cutscene: one screenshot per shot, then Esc skips straight into the run
 await page.click('#startBtn');
+const cuts: [number, string][] = [[4, 'base'], [10.5, 'camara'], [15.5, 'falha'], [19, 'desfeito'], [24.5, 'reforma'], [27.5, 'omega'], [34.5, 'exercitos'], [40.5, 'herois'], [45, 'titulo']];
+for (const [i, [t, name]] of cuts.entries()) {
+  await game(page, `g.cut.seek(${t})`);
+  await page.waitForTimeout(400);
+  await shot(page, `01b-cut-${i + 1}-${name}`);
+}
+await page.keyboard.press('Escape');
+await page.waitForTimeout(100);
+if (!(await game(page, 'g.running'))) errors.push('Esc did not skip the cutscene into a run');
 await page.mouse.move(900, 300);
 await page.keyboard.down('d');
 await page.waitForTimeout(1000);
@@ -55,6 +69,14 @@ await game(page, 'g.state.P.max = 1000, g.state.P.hp = 1, g.state.P.inv = 0, g.s
 await page.waitForTimeout(5000);
 await shot(page, '07-over');
 const stats = await game(page, '({ t: g.state.t, kills: g.state.kills, over: g.state.over, fps: Math.round(g.game.loop.actualFps) })');
+// Back to the title from the game-over screen; the story is not replayed on the next "Jogar"
+await page.click('#menuBtn');
+await page.waitForTimeout(400);
+await shot(page, '07b-title-again');
+if (await page.isHidden('#menu')) errors.push('MENU on the game-over screen did not open the title');
+await page.click('#startBtn');
+await page.waitForTimeout(100);
+if (!(await game(page, 'g.running')) || (await page.isVisible('#cutOv'))) errors.push('second "Jogar" should start a run without the cutscene');
 
 // Phone run (touch controls), landscape
 const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
@@ -63,6 +85,11 @@ await phone.goto(url);
 await phone.waitForTimeout(800);
 await shot(phone, '08-mobile-menu');
 await phone.tap('#startBtn');
+await phone.waitForTimeout(300);
+await game(phone, 'g.cut.seek(27.5)');
+await phone.waitForTimeout(400);
+await shot(phone, '08b-mobile-cut');
+await phone.tap('#cutSkip');
 await phone.waitForTimeout(2000);
 await game(phone, 'g.state.up.time = 1, Object.assign(g.state.lv, { time: 1, aura: 2 })');
 await phone.tap('#mErase');
@@ -79,7 +106,7 @@ await shot(phone, '11-mobile-portrait');
 if (!(await game(phone, 'g.paused'))) errors.push('run did not pause when the phone turned upright');
 await phone.setViewportSize({ width: 844, height: 390 });
 await phone.waitForTimeout(400);
-const fitW = await phone.evaluate(() => [document.querySelector('canvas')!.clientWidth, document.getElementById('stage')!.clientWidth]);
+const fitW = await phone.evaluate(() => [document.getElementById('game')!.clientWidth, document.getElementById('stage')!.clientWidth]);
 if (Math.abs(fitW[0] - fitW[1]) > 2) errors.push(`canvas ${fitW[0]}px wide in a ${fitW[1]}px stage after rotating back`);
 await shot(phone, '12-mobile-back');
 

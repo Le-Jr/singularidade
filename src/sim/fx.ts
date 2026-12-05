@@ -4,6 +4,7 @@ import type { Color } from './types.ts';
 import { compact, fxRnd, TAU } from './util.ts';
 
 const MAX_PARTICLES = 1400;
+const MAX_DECALS = 90;
 
 export function part(sim: Sim, x: number, y: number, vx: number, vy: number, life: number, col: Color, s = 1, add = true) {
   const parts = sim.s.fx.parts;
@@ -16,6 +17,13 @@ export function boom(sim: Sim, x: number, y: number, n: number, cols: readonly C
     const a = fxRnd() * TAU, v = 20 + fxRnd() * 90;
     part(sim, x, y, Math.cos(a) * v, Math.sin(a) * v, 0.3 + fxRnd() * 0.5, cols[(fxRnd() * cols.length) | 0], fxRnd() < 0.3 ? 2 : 1);
   }
+}
+
+/** Scorch mark under a kill; fades over `life` seconds. Oldest marks go first when the floor is full. */
+export function decal(sim: Sim, x: number, y: number, r: number, col: Color, life = 7) {
+  const d = sim.s.fx.decals;
+  if (d.length >= MAX_DECALS) d.shift();
+  d.push({ x, y, r, col, life, max: life, rot: fxRnd() * TAU });
 }
 
 export function floatText(sim: Sim, x: number, y: number, txt: string, col: Color) {
@@ -36,6 +44,8 @@ export function updateFx(sim: Sim, dt: number) {
   compact(fx.rings, r => r.t < r.dur);
   for (const g of fx.ghosts) g.life -= dt;
   compact(fx.ghosts, g => g.life > 0);
+  for (const d of fx.decals) d.life -= dt;
+  compact(fx.decals, d => d.life > 0);
   s.shake = Math.max(0, s.shake - dt * 25);
   s.invert = Math.max(0, s.invert - dt);
 }

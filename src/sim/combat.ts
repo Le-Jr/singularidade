@@ -1,6 +1,6 @@
 // Damage, kills, XP and enemy bullet helpers.
 import { bossDown } from './bosses.ts';
-import { boom, floatText, part, shockRing } from './fx.ts';
+import { boom, decal, floatText, part, shockRing } from './fx.ts';
 import type { Sim } from './Sim.ts';
 import { bScale, dmScale, xpToNext } from './state.ts';
 import type { Color, Enemy } from './types.ts';
@@ -29,7 +29,10 @@ export function hurt(sim: Sim, e: Enemy, amt: number, quiet = false) {
   if (e.dead) return;
   e.hp -= amt;
   e.flash = 0.06;
-  if (!quiet && fxRnd() < 0.3) part(sim, e.x, e.y, (fxRnd() - 0.5) * 60, (fxRnd() - 0.5) * 60, 0.2, 0xffe9a8);
+  if (!quiet) {
+    if (fxRnd() < 0.3) part(sim, e.x, e.y, (fxRnd() - 0.5) * 60, (fxRnd() - 0.5) * 60, 0.2, 0xffe9a8);
+    sim.sfx('impact', e.x);
+  }
   if (e.hp <= 0) kill(sim, e, 'normal');
 }
 
@@ -53,10 +56,11 @@ export function kill(sim: Sim, e: Enemy, mode: 'normal' | 'erase') {
       part(sim, e.x + (fxRnd() - 0.5) * half * 2, e.y + (fxRnd() - 0.5) * half * 2, (fxRnd() - 0.5) * 20, -15 - fxRnd() * 35,
         0.6 + fxRnd() * 0.6, fxRnd() < 0.6 ? 0xffffff : 0xffe9a8);
     }
-    sim.sfx('erasekill');
+    sim.sfx('erasekill', e.x);
   } else {
     boom(sim, e.x, e.y, e.boss ? 90 : 10 + e.r * 2, DEATH_COLORS[e.type] ?? DEFAULT_DEATH);
-    sim.sfx(e.boss ? 'big' : 'boom');
+    sim.sfx(e.boss ? 'big' : e.r >= 6 ? 'boom' : 'kill', e.x);
+    decal(sim, e.x, e.y + e.r * 0.4, e.boss ? 30 : e.r + 3, (DEATH_COLORS[e.type] ?? DEFAULT_DEATH)[0], e.boss ? 20 : 7);
     if (e.r >= 6) s.shake = Math.max(s.shake, 3);
   }
   if (e.boss) bossDown(sim, e);
@@ -90,13 +94,13 @@ export function damagePlayer(sim: Sim, amt: number, continuous = false) {
     s.phaseCd = Math.max(3, 8 - (s.up.phase - 1) * 2);
     shockRing(sim, P.x, P.y, 0.3, 22);
     floatText(sim, P.x, P.y - 14, 'FASE', 0x9be8ff);
-    sim.sfx('tp');
+    sim.sfx('shield', P.x);
     return;
   }
   P.hp -= amt;
   P.hurt = 0.08;
   if (!continuous) {
-    sim.sfx('hit');
+    sim.sfx('hit', P.x);
     s.shake = Math.max(s.shake, 3);
   }
   if (P.hp <= 0) {
@@ -111,9 +115,9 @@ function die(sim: Sim) {
   s.over = true;
   s.overT = 1.5;
   s.shake = 12;
-  sim.sfx('big');
+  sim.sfx('over');
   for (let i = 0; i < 120; i++) {
     const a = fxRnd() * TAU, v = 10 + fxRnd() * 120;
-    part(sim, P.x, P.y, Math.cos(a) * v, Math.sin(a) * v, 0.6 + fxRnd() * 1.2, fxRnd() < 0.5 ? 0xffd25e : 0xffffff, fxRnd() < 0.3 ? 2 : 1);
+    part(sim, P.x, P.y, Math.cos(a) * v, Math.sin(a) * v, 0.6 + fxRnd() * 1.2, fxRnd() < 0.5 ? 0x86c8ff : 0xffffff, fxRnd() < 0.3 ? 2 : 1);
   }
 }

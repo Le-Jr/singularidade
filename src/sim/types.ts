@@ -59,6 +59,8 @@ export interface Particle { x: number; y: number; vx: number; vy: number; life: 
 export interface Ring { x: number; y: number; t: number; dur: number; max: number; inner: number; small: boolean }
 export interface FloatText { x: number; y: number; txt: string; col: Color; life: number }
 export interface Ghost { x: number; y: number; life: number }
+/** Scorch mark left on the floor by a kill. `rot` and `col` only vary the drawing. */
+export interface Decal { x: number; y: number; r: number; col: Color; life: number; max: number; rot: number }
 
 export interface Powers {
   bolts: number;
@@ -81,7 +83,7 @@ export interface GameState {
   shots: Shot[];
   hazards: Hazard[];
   strikes: Strike[];
-  fx: { parts: Particle[]; rings: Ring[]; texts: FloatText[]; ghosts: Ghost[] };
+  fx: { parts: Particle[]; rings: Ring[]; texts: FloatText[]; ghosts: Ghost[]; decals: Decal[] };
   spawnT: number;
   nextBoss: number; bossCount: number; boss: Enemy | null;
   shake: number; invert: number;
@@ -109,15 +111,17 @@ export interface SimInput {
   time: boolean;
 }
 
-export type SfxKey = 'shot' | 'boom' | 'big' | 'erase' | 'erasekill' | 'tp' | 'hit' | 'lvl' | 'boss' | 'zap';
+export type SfxKey =
+  | 'shot' | 'impact' | 'kill' | 'boom' | 'big' | 'erase' | 'erasekill' | 'tp' | 'hit' | 'shield' | 'lvl' | 'offer' | 'pick'
+  | 'boss' | 'bossdown' | 'zap' | 'warn' | 'freeze' | 'unfreeze' | 'meteor' | 'over' | 'start' | 'ui';
 
 export interface UpgradeCard { id: UpgradeId; name: string; desc: string; isNew: boolean; level: number; max: number }
 
 export type SimEvent =
-  | { type: 'sfx'; key: SfxKey }
+  | { type: 'sfx'; key: SfxKey; /** Arena x (0..W) for stereo panning; omitted = centered. */ x?: number }
   | { type: 'banner'; title: string; sub: string; dur: number }
   | { type: 'threat'; name: string }
-  | { type: 'boss-spawn'; name: string }
+  | { type: 'boss-spawn'; name: string; id: number }
   | { type: 'boss-down' }
   | { type: 'upgrade-offer'; reason: string; cards: UpgradeCard[] }
   | { type: 'game-over' };

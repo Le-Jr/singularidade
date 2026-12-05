@@ -1,5 +1,6 @@
 // DOM HUD and overlays (menu, pause, evolution cards, game over) drawn over the canvas.
 // Markup lives in index.html, styles in src/style.css. Text scales with the CSS variable --u.
+import { THREATS } from '../sim/data/enemies.ts';
 import { UPGRADES, type UpgradeId } from '../sim/data/upgrades.ts';
 import { xpToNext } from '../sim/state.ts';
 import type { GameState, UpgradeCard } from '../sim/types.ts';
@@ -50,7 +51,8 @@ function fillInv(top: HTMLElement, bottom: HTMLElement, lv: GameState['lv']) {
 export class Hud {
   private bannerT = 0;
   private el = {
-    hpBar: $('hpBar'), hpTxt: $('hpTxt'), lvlTxt: $('lvlTxt'), xpBar: $('xpBar'),
+    hpBar: $('hpBar'), hpLag: $('hpLag'), hpTxt: $('hpTxt'), bossLag: $('bossLag'), bossIco: $<HTMLImageElement>('bossIco'),
+    lowHp: $('lowHp'), status: $('status'), pips: $('pips'), bKick: $('bKick'), tErase: $('tErase'), tTp: $('tTp'), tTime: $('tTime'), lvlTxt: $('lvlTxt'), xpBar: $('xpBar'),
     time: $('time'), score: $('scoreTxt'), kills: $('killTxt'),
     bossBox: $('bossBox'), bossName: $('bossName'), bossBar: $('bossBar'),
     threat: $('threatTxt'),
@@ -63,9 +65,51 @@ export class Hud {
   };
   private touch = false;
   private invKey = '';
+  private kills = -1;
+  private bumpT = 0;
+  private hurtT = 0;
+  private bossHp = 1;
+  private wait: Record<string, boolean> = {};
 
   constructor() {
-    for (const img of document.querySelectorAll<HTMLImageElement>('#hud img[data-icon]')) img.src = iconUrl(img.dataset.icon!);
+    for (const img of document.querySelectorAll<HTMLImageElement>('#stage img[data-icon]')) img.src = iconUrl(img.dataset.icon!);
+    this.el.pips.replaceChildren(...THREATS.map(() => document.createElement('i')));
+  }
+
+  /** Title screen with the main button list (the controls sub-panel closed). */
+  showMenu() {
+    this.el.menu.hidden = false;
+    this.showControls(false);
+  }
+
+  showControls(on: boolean) {
+    $('titleMain').hidden = on;
+    $('ctlPanel').hidden = !on;
+    $(on ? 'ctlBack' : 'startBtn').focus({ preventScroll: true });
+  }
+
+  setSettings(sfx: boolean, music: boolean) {
+    $('sfxBtn').querySelector('b')!.textContent = sfx ? 'ligados' : 'desligados';
+    $('musBtn').querySelector('b')!.textContent = music ? 'ligada' : 'desligada';
+    $('sfxBtn').classList.toggle('off', !sfx);
+    $('musBtn').classList.toggle('off', !music);
+  }
+
+  /** Restarts a one-shot CSS animation class. */
+  private flash(el: HTMLElement, cls: string) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  /** Cooldown overlay, seconds left and a "ready" flash on the frame where it comes back. */
+  private cooldown(key: string, box: HTMLElement, cd: HTMLElement, txt: HTMLElement | null, left: number, max: number) {
+    const w = left > 0;
+    cd.style.setProperty('--cd', String(left / max));
+    box.classList.toggle('wait', w);
+    if (txt) txt.textContent = w ? (left < 1 ? left.toFixed(1) : String(Math.ceil(left))) : '';
+    if (this.wait[key] && !w) this.flash(box, 'ready');
+    this.wait[key] = w;
   }
 
   setTouch() {
@@ -77,7 +121,12 @@ export class Hud {
     $('ctlMob').hidden = false;
   }
 
-  showBanner(title: string, sub = '', dur = 2.4) {
+  showBanner(title: string, sub = '', dur = 2.4, kind: '' | 'threat' | 'boss' = '') {
+    const b = this.el.banner;
+    b.classList.remove('boss', 'threat');
+    if (kind) b.classList.add(kind);
+    this.el.bKick.textContent = kind === 'boss' ? 'Alerta · super-herói' : '';
+    this.flash(b, 'pop');
     this.el.bTitle.textContent = title;
     this.el.bSub.textContent = sub;
     this.el.banner.classList.add('on');
@@ -87,53 +136,67 @@ export class Hud {
   /** Advances UI timers. Only called while the game is running, so banners freeze on pause like the world. */
   tick(dt: number) {
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.el.banner.classList.remove('on');
+    this.bumpT -= dt;
+    this.hurtT -= dt;
   }
 
   sync(s: GameState) {
     const P = s.P, el = this.el;
-    el.hpBar.style.width = (P.hp / P.max) * 100 + '%';
+    const hpPct = (P.hp / P.max) * 100 + '%';
+    el.hpBar.style.width = hpPct;
+    el.hpLag.style.width = hpPct;
     el.hpTxt.textContent = Math.ceil(P.hp) + ' / ' + P.max;
     el.hpBar.parentElement!.classList.toggle('low', P.hp < P.max * 0.3);
+    if (P.hurt > 0.07 && this.hurtT <= 0) { this.flash(el.status, 'hurt'); this.hurtT = 0.25; }
+    el.lowHp.style.setProperty('--low', P.dead ? '0' : String(Math.max(0, 1 - P.hp / (P.max * 0.35)).toFixed(2)));
     el.lvlTxt.textContent = 'Nv ' + s.lvl;
     el.xpBar.style.width = Math.min(100, (s.xp / xpToNext(s.lvl)) * 100) + '%';
     el.time.textContent = fmtTime(s.t);
     el.score.textContent = fmtNum(s.score);
-    el.kills.textContent = String(s.kills);
-    if (s.boss) el.bossBar.style.width = Math.max(0, (s.boss.hp / s.boss.max) * 100) + '%';
+    if (s.kills !== this.kills) {
+      el.kills.textContent = String(s.kills);
+      if (this.kills >= 0 && this.bumpT <= 0) { this.flash(el.kills.parentElement!, 'bump'); this.bumpT = 0.12; }
+      this.kills = s.kills;
+    }
+    if (s.boss) {
+      const k = Math.max(0, s.boss.hp / s.boss.max);
+      el.bossBar.style.width = el.bossLag.style.width = k * 100 + '%';
+      if (k < this.bossHp - 0.004) { this.flash(el.bossBox, 'hit'); this.bossHp = k; }
+    }
     const invKey = JSON.stringify(s.lv);
     if (invKey !== this.invKey) {
       this.invKey = invKey;
       fillInv(el.invPowers, el.invPassive, s.lv);
     }
-    el.cdErase.style.setProperty('--cd', String(P.erCd / s.up.eraseCd));
-    el.pwErase.classList.toggle('wait', P.erCd > 0);
-    el.cdTp.style.setProperty('--cd', String(P.tpCd / s.up.tpCd));
-    el.pwTp.classList.toggle('wait', P.tpCd > 0);
     const hasTime = s.up.time > 0;
     el.pwTime.hidden = !hasTime;
     el.mTime.hidden = !hasTime;
-    if (hasTime) {
-      el.cdTime.style.setProperty('--cd', String(s.tsCd / s.tsMax));
-      el.pwTime.classList.toggle('wait', s.tsCd > 0);
-    }
+    this.cooldown('erase', el.pwErase, el.cdErase, el.tErase, P.erCd, s.up.eraseCd);
+    this.cooldown('tp', el.pwTp, el.cdTp, el.tTp, P.tpCd, s.up.tpCd);
+    if (hasTime) this.cooldown('time', el.pwTime, el.cdTime, el.tTime, s.tsCd, s.tsMax);
     if (this.touch) {
-      el.mErase.style.setProperty('--cd', String(P.erCd / s.up.eraseCd));
-      el.mErase.classList.toggle('wait', P.erCd > 0);
-      el.mTp.style.setProperty('--cd', String(P.tpCd / s.up.tpCd));
-      el.mTp.classList.toggle('wait', P.tpCd > 0);
-      if (hasTime) {
-        el.mTime.style.setProperty('--cd', String(s.tsCd / s.tsMax));
-        el.mTime.classList.toggle('wait', s.tsCd > 0);
-      }
+      this.cooldown('mErase', el.mErase, el.mErase, null, P.erCd, s.up.eraseCd);
+      this.cooldown('mTp', el.mTp, el.mTp, null, P.tpCd, s.up.tpCd);
+      if (hasTime) this.cooldown('mTime', el.mTime, el.mTime, null, s.tsCd, s.tsMax);
     }
   }
 
-  setThreat(name: string) { this.el.threat.textContent = name; }
+  setThreat(name: string) {
+    this.el.threat.textContent = name;
+    const idx = THREATS.findIndex(t => t.name === name);
+    [...this.el.pips.children].forEach((p, i) => p.classList.toggle('on', i <= idx));
+  }
 
-  showBoss(name: string) {
+  showBoss(name: string, id: number) {
     this.el.bossBox.hidden = false;
     this.el.bossName.textContent = name;
-    this.el.bossBar.style.width = '100%';
+    this.el.bossIco.src = iconUrl('boss' + id);
+    this.el.bossBar.style.width = this.el.bossLag.style.width = '100%';
+    this.bossHp = 1;
+    // The boss banner arrives just before this event: restyle it as an alert
+    const b = this.el.banner;
+    b.classList.add('boss');
+    this.el.bKick.textContent = 'Alerta · super-herói';
   }
   hideBoss() { this.el.bossBox.hidden = true; }
 
@@ -146,7 +209,8 @@ export class Hud {
     cards.forEach((c, i) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'upc';
+      b.className = 'upc' + (c.isNew ? ' new' : c.level + 1 === c.max ? ' maxed' : '');
+      b.style.animationDelay = i * 0.07 + 's';
       const box = document.createElement('div');
       box.className = 'upIco';
       box.append(icon(c.id));

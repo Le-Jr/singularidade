@@ -11,7 +11,7 @@ export function createState(seed: number): GameState {
     lvl: 1, xp: 0, dmgMult: 1,
     P: { x: W / 2, y: H / 2 + 20, hp: 1000, max: 1000, inv: 0, tpCd: 0, erCd: 0, hurt: 0, dead: false, aim: 0, beaming: false, mx: 0, my: 0 },
     enemies: [], bullets: [], shots: [], hazards: [], strikes: [],
-    fx: { parts: [], rings: [], texts: [], ghosts: [] },
+    fx: { parts: [], rings: [], texts: [], ghosts: [], decals: [] },
     spawnT: 1.2,
     nextBoss: FIRST_BOSS_AT, bossCount: 0, boss: null,
     shake: 0, invert: 0, shotT: 0,

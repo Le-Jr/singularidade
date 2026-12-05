@@ -22,7 +22,7 @@ export function spawnBoss(sim: Sim) {
   const lvlTag = cycle >= BOSSES.length ? ' · Nv ' + (Math.floor(cycle / BOSSES.length) + 1) : '';
   sim.banner(def.name, def.sub + lvlTag, 2.8);
   sim.sfx('boss');
-  sim.emit({ type: 'boss-spawn', name: def.name });
+  sim.emit({ type: 'boss-spawn', name: def.name, id: def.id });
 }
 
 export function bossDown(sim: Sim, e: Enemy) {
@@ -36,6 +36,7 @@ export function bossDown(sim: Sim, e: Enemy) {
   s.bullets.length = 0;
   s.hazards.length = 0;
   sim.emit({ type: 'boss-down' });
+  sim.sfx('bossdown');
   sim.banner('Herói derrotado', '+25% de essência', 1.2);
   queueUpgrade(sim, 'Herói derrotado: ' + e.def!.name, 1.1);
 }
@@ -63,7 +64,7 @@ export function updBoss(sim: Sim, e: Enemy, dt: number, dx: number, dy: number, 
     case 1: // Valquíria Volt: triple spiral + telegraphed lightning
       e.sa += dt * 2.2;
       if ((e.cdA -= dt) <= 0) { e.cdA = 0.085; for (let k = 0; k < 3; k++) shoot(sim, e.x, e.y, e.sa + (k * TAU) / 3, 58, 2, col, BOSS_DMG * 0.8); }
-      if ((e.cdB -= dt) <= 0) { e.cdB = 3.3; s.hazards.push({ type: 'laser', x: e.x, y: e.y, a, warn: 0.75, life: 0.25 }); }
+      if ((e.cdB -= dt) <= 0) { e.cdB = 3.3; s.hazards.push({ type: 'laser', x: e.x, y: e.y, a, warn: 0.75, life: 0.25 }); sim.sfx('warn', e.x); }
       if (fxRnd() < 0.4) part(sim, e.x + (fxRnd() - 0.5) * 24, e.y + (fxRnd() - 0.5) * 28, 0, 0, 0.12, 0xffe14d);
       break;
     case 2: // Titã Carmesim: double ring + ground shockwave
@@ -89,7 +90,7 @@ export function updateHazards(sim: Sim, dt: number) {
       if (h.warn > 0) {
         h.warn -= dt;
         if (h.warn <= 0) {
-          sim.sfx('zap');
+          sim.sfx('zap', h.x);
           s.shake = Math.max(s.shake, 4);
           if (P.inv <= 0 && segDist(P.x, P.y, h.x, h.y, h.x + Math.cos(h.a) * 500, h.y + Math.sin(h.a) * 500) < 7) damagePlayer(sim, 62 * dmScale(s));
         }

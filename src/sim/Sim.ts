@@ -25,7 +25,7 @@ export class Sim {
   }
 
   emit(e: SimEvent) { this.events.push(e); }
-  sfx(key: SfxKey) { this.events.push({ type: 'sfx', key }); }
+  sfx(key: SfxKey, x?: number) { this.events.push(x === undefined ? { type: 'sfx', key } : { type: 'sfx', key, x }); }
   banner(title: string, sub = '', dur = 2.4) { this.events.push({ type: 'banner', title, sub, dur }); }
 
   /** Returns and clears the events produced since the last call. */
@@ -86,7 +86,7 @@ export class Sim {
       s.freeze -= dt;
       for (const e of s.enemies) if (e.flash > 0) e.flash -= dt;
       compact(s.enemies, e => !e.dead);
-      if (s.freeze <= 0) this.sfx('tp');
+      if (s.freeze <= 0) this.sfx('unfreeze');
       return;
     }
 

@@ -12,12 +12,14 @@
 
 Zona de Teste 7, 03:14 da manhã. Um reator experimental falha com um pesquisador dentro. O corpo dele se desfaz e se reconstrói como **Ômega**, uma consciência que percebe a matéria em todas as escalas e a manipula à vontade.
 
+A história é contada numa cutscene animada antes da primeira partida (e pelo botão **História** do menu): a base à noite, o pesquisador entrando na câmara, a falha e a porta trancada, o clarão que o desfaz em partículas, Ômega se reconstruindo e todos que agora querem pará-lo.
+
 O governo reage com tudo o que tem. Primeiro o exército, depois blindados, a força aérea, o serviço secreto e mísseis guiados. Quando nada disso funciona, entram em cena forças que ninguém sabia que existiam: sociedades secretas, alienígenas observando a Terra e, por fim, os maiores super-heróis do mundo.
 
 ## Protagonista: Ômega
 
-- Figura humanoide dourada e luminosa, com olhos brancos, flutuando sobre a arena.
-- Cercado por um brilho radial, um anel de aura pulsante e quatro partículas em órbita.
+- Ser humanoide azul e luminoso, sereno, de olhos brancos sem pupila e com a marca Ω dourada na testa, flutuando com os pés apontados para baixo.
+- Dois "elétrons" orbitam o corpo; um brilho azul-gelo, um anel de aura pulsante e quatro partículas em órbita o cercam. Respira em 12 quadros e estende o braço ao disparar o Raio Cósmico.
 - Personagem original, inspirado no arquétipo do "ser pós-humano onipotente".
 
 | Atributo | Valor inicial |
@@ -37,7 +39,7 @@ O governo reage com tudo o que tem. Primeiro o exército, depois blindados, a fo
 
 ## Fases de ameaça
 
-O banner "Nova ameaça" anuncia cada mudança. O nome atual aparece no canto inferior esquerdo.
+O banner "Nova ameaça" anuncia cada mudança. O nome atual aparece na etiqueta sob o relógio, no topo da tela, com marcadores do nível de ameaça.
 
 | Tempo | Ameaça | Novidade |
 |---|---|---|
@@ -52,11 +54,12 @@ O banner "Nova ameaça" anuncia cada mudança. O nome atual aparece no canto inf
 
 ## Telas
 
-- **Menu:** título, história curta, controles (desktop ou celular, detectado automaticamente) e recorde.
+- **Tela de título:** cena animada (Ômega sobre o domo rachado, holofotes, soldados marchando) com o menu: Jogar, História, Controles (desktop ou celular, detectado automaticamente), Efeitos e Música (ligar/desligar, salvos no navegador) e o recorde.
+- **Cutscene da história:** cerca de 46 s em 8 cenas, com legendas; toca antes da primeira partida e pode ser pulada.
 - **Jogo:** canvas com HUD sobreposto.
 - **Evolução:** pausa o jogo e mostra 3 cartas de upgrade.
-- **Pausa:** tecla P ou Esc, e automática quando a janela perde o foco.
-- **Fim de jogo:** tempo, abates, apagados, heróis derrotados, ascensão e pontos.
+- **Pausa:** tecla P ou Esc, e automática quando a janela perde o foco. Botões Continuar e Menu.
+- **Fim de jogo:** tempo, abates, apagados, heróis derrotados, ascensão e pontos. Botões Renascer e Menu.
 
 ## HUD
 

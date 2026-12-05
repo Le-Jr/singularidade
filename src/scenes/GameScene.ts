@@ -1,4 +1,5 @@
-// The only scene: owns the run flow (menu → play → pause/evolution → game over) and wires sim, view, input, audio and HUD.
+// The only scene: owns the run flow (title → story cutscene on the first run → play → pause/evolution → game over → title)
+// and wires sim, view, input, audio, HUD, title screen and cutscene.
 import Phaser from 'phaser';
 import { Synth } from '../audio/Synth.ts';
 import { Controls } from '../input/Controls.ts';
@@ -6,9 +7,11 @@ import { buildTextures } from '../render/textures.ts';
 import { WorldView } from '../render/WorldView.ts';
 import { Sim, STEP } from '../sim/Sim.ts';
 import type { SimEvent } from '../sim/types.ts';
+import { Cutscene } from '../ui/Cutscene.ts';
 import { Hud } from '../ui/Hud.ts';
 import { lockLandscape, portraitTouch } from '../ui/orientation.ts';
-import { loadBest, saveBest } from '../ui/storage.ts';
+import { loadBest, loadSettings, saveBest, saveSettings } from '../ui/storage.ts';
+import { TitleScreen } from '../ui/TitleScreen.ts';
 
 /** Max fixed steps per rendered frame, so a long hitch doesn't spiral. */
 const MAX_STEPS = 4;
@@ -24,6 +27,10 @@ export class GameScene extends Phaser.Scene {
   private overShown = false;
   private acc = 0;
   private best = loadBest();
+  private settings = loadSettings();
+  private title!: TitleScreen;
+  /** The story cutscene (public for playtests: `__singularidade.cut.seek(t)`). */
+  cut!: Cutscene;
 
   constructor() { super('game'); }
 
@@ -43,16 +50,75 @@ export class GameScene extends Phaser.Scene {
       onTouchMode: () => this.hud.setTouch(),
     });
     this.hud.setBest(this.best);
+    this.synth.setSettings(this.settings.sfx, this.settings.music);
+    this.hud.setSettings(this.settings.sfx, this.settings.music);
+    this.title = new TitleScreen();
+    this.cut = new Cutscene(k => this.synth.play(k));
+    this.title.start();
+    this.hud.showMenu();
     // Turning the phone upright hides the game behind the rotate screen, so stop the clock
     portraitTouch.addEventListener('change', e => { if (e.matches) this.autoPause(); });
     // Starting from a tap is the user gesture that fullscreen and the landscape lock need
-    for (const id of ['startBtn', 'againBtn']) document.getElementById(id)!.addEventListener('click', () => { lockLandscape(); this.start(); });
-    document.getElementById('resumeBtn')!.addEventListener('click', () => this.togglePause());
+    const on = (id: string, f: () => void) => document.getElementById(id)!.addEventListener('click', f);
+    on('startBtn', () => { lockLandscape(); this.synth.init(); if (this.settings.storySeen) this.start(); else this.story(true); });
+    on('storyBtn', () => { lockLandscape(); this.synth.init(); this.story(false); });
+    on('againBtn', () => { lockLandscape(); this.start(); });
+    on('resumeBtn', () => this.togglePause());
+    on('quitBtn', () => this.toTitle());
+    on('menuBtn', () => this.toTitle());
+    on('ctlBtn', () => this.hud.showControls(true));
+    on('ctlBack', () => this.hud.showControls(false));
+    on('sfxBtn', () => this.setSettings(!this.settings.sfx, this.settings.music));
+    on('musBtn', () => this.setSettings(this.settings.sfx, !this.settings.music));
+    // UI ticks on hover/press of any button (cards, menu, touch powers)
+    const stage = document.getElementById('stage')!;
+    let hovered: Element | null = null;
+    // The first gesture anywhere wakes the audio, so the title music starts before a run
+    stage.addEventListener('pointerdown', () => this.synth.init());
+    addEventListener('keydown', () => this.synth.init());
+    stage.addEventListener('pointerover', e => {
+      const b = (e.target as HTMLElement).closest?.('.upc, .btn, .mbtn') ?? null;
+      if (b && b !== hovered) this.synth.play('ui');
+      hovered = b;
+    });
+    stage.addEventListener('focusin', e => { if ((e.target as HTMLElement).matches?.('.upc, .mbtn')) this.synth.play('ui'); });
     // Debug handle for the console and automated playtests: window.__singularidade.sim.s
     (window as unknown as Record<string, unknown>).__singularidade = this;
   }
 
   get state() { return this.sim.s; }
+
+  /** Plays the origin story; afterwards either starts a run (first "Jogar") or returns to the title ("História"). */
+  private story(thenPlay: boolean) {
+    this.hud.hideOverlays();
+    this.title.stop();
+    this.cut.play(() => {
+      this.settings.storySeen = true;
+      saveSettings(this.settings);
+      if (thenPlay) this.start(); else this.toTitle();
+    });
+  }
+
+  private toTitle() {
+    this.running = false;
+    this.paused = false;
+    this.overShown = false;
+    this.sim = new Sim();
+    this.controls.reset();
+    this.hud.hideOverlays();
+    this.hud.hideBoss();
+    this.hud.showMenu();
+    this.title.start();
+  }
+
+  private setSettings(sfx: boolean, music: boolean) {
+    this.settings.sfx = sfx;
+    this.settings.music = music;
+    saveSettings(this.settings);
+    this.synth.init();
+    this.synth.setSettings(sfx, music);
+    this.hud.setSettings(sfx, music);
+  }
 
   start(seed?: number) {
     this.synth.init();
@@ -62,10 +128,12 @@ export class GameScene extends Phaser.Scene {
     this.overShown = false;
     this.acc = 0;
     this.controls.reset();
+    this.title.stop();
     this.hud.hideOverlays();
     this.hud.hideBoss();
     this.hud.setThreat(this.sim.s.threat);
     this.hud.showBanner('Ômega desperta', 'Sobreviva o máximo que puder', 2.2);
+    this.synth.play('start');
   }
 
   private autoPause() {
@@ -99,17 +167,24 @@ export class GameScene extends Phaser.Scene {
     } else this.acc = 0;
 
     this.synth.setBeam(active && !s.over && s.P.beaming);
+    this.synth.setMood({
+      playing: this.running && !this.paused && !s.over, over: this.running && s.P.dead,
+      level: s.t < 20 ? 0 : s.t < 60 ? 1 : s.t < 135 ? 2 : 3, boss: !!s.boss,
+      danger: s.P.dead ? 0 : Math.max(0, 1 - s.P.hp / (s.P.max * 0.3)), frozen: s.freeze > 0,
+    });
     const c = this.controls;
     this.view.draw(s, this.time.now / 1000, { running: this.running, touch: c.touch, mouseX: c.mouse.x, mouseY: c.mouse.y, joy: c.joy });
   }
 
   private handle(events: SimEvent[]) {
+    // The sim announces a new threat tier right before its banner; style that banner as a threat alert
+    let threatNow = false;
     for (const e of events) {
       switch (e.type) {
-        case 'sfx': this.synth.play(e.key); break;
-        case 'banner': this.hud.showBanner(e.title, e.sub, e.dur); break;
-        case 'threat': this.hud.setThreat(e.name); break;
-        case 'boss-spawn': this.hud.showBoss(e.name); break;
+        case 'sfx': this.synth.play(e.key, e.x); break;
+        case 'banner': this.hud.showBanner(e.title, e.sub, e.dur, threatNow ? 'threat' : ''); threatNow = false; break;
+        case 'threat': this.hud.setThreat(e.name); threatNow = true; break;
+        case 'boss-spawn': this.hud.showBoss(e.name, e.id); break;
         case 'boss-down': this.hud.hideBoss(); break;
         case 'upgrade-offer':
           this.controls.releaseHolds();

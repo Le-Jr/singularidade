@@ -11,7 +11,13 @@ src/scenes/GameScene  run flow + fixed-step loop; routes SimEvents to audio and 
 src/sim/              game logic, no Phaser/DOM (runs in Node)
 src/render/           art data, procedural textures, WorldView (draws GameState)
 src/input/Controls    keyboard, mouse, touch joystick, mobile buttons → SimInput
-src/audio/Synth       Web Audio synthesizer
+src/audio/Synth       Web Audio synthesizer (sfx, mix bus)
+src/audio/Music       procedural step-sequencer soundtrack
+src/ui/TitleScreen    animated title scene behind the main menu (2D canvas), arrow-key menu navigation
+src/ui/Cutscene       origin-story cutscene: 8 timed shots, captions, sound cues, next/skip
+src/ui/scenery        shared 2D-canvas painting helpers (sky, base, searchlights, Omega) for title and cutscene
+src/ui/pixels         rasterizes PixelArt to DOM canvases (icons, title, cutscene), cached
+src/ui/storage        best score and settings (sfx, music, storySeen) in localStorage
 src/ui/               DOM HUD/overlays, HUD icons, best-score storage
 tests/                vitest (sim)
 tools/                balance.ts (headless bot runs), playtest.ts (headless Chromium screenshots)
@@ -41,7 +47,7 @@ view.draw(state, time, flags);   // always, so the frozen scene stays visible be
 
 ### `Sim.step(dt, input)` order
 
-1. Cosmetic fx (texts, particles, rings, ghosts), shake and invert decay.
+1. Cosmetic fx (texts, particles, rings, ghosts, decals), shake and invert decay.
 2. If game over: only bullets move and `overT` counts down to the `game-over` event.
 3. If an evolution is pending and `upDelay` elapsed: `openUpgrade()` (sets `choosing`, emits `upgrade-offer`) and return.
 4. Advance `t`, threat tier (emits `threat` + banner).
@@ -65,7 +71,7 @@ All run state is one `GameState` object (`src/sim/types.ts`), created by `create
   seed, t, score, kills, erased, heroes, lvl, xp, dmgMult,
   P: { x, y, hp, max, inv, tpCd, erCd, hurt, dead, aim, beaming, mx, my },
   enemies, bullets, shots, hazards, strikes,
-  fx: { parts, rings, texts, ghosts },
+  fx: { parts, rings, texts, ghosts, decals },
   spawnT, nextBoss, bossCount, boss, shake, invert, shotT, threat, over, overT,
   up: { bolts, beamW, beamDmg, eraseR, eraseCd, tpCd, tpBlast, auraR, auraDmg, regen, clones, time, meteor, phase },
   lv, choices, choosing, pendingUp, upDelay, upReason,
@@ -118,6 +124,8 @@ All damage to the player goes through `damagePlayer(sim, amount, continuous)`.
 - All textures are generated at boot by `buildTextures()` from code: sprite grids, white flash silhouettes, radial bullet textures (lazily per color/radius), ground, glow, vignette.
 - **Two cameras, two layers.** `world` layer (ground, hazards, enemies, bullets, beam, particles, falling stars) is drawn by the main camera; `hero` layer (clones, Ômega, rings, floating texts, joystick, crosshair, vignette, hurt tint) by a second camera. During time stop only the world camera gets a desaturating ColorMatrix filter, so Ômega keeps his color. The erase flash applies `negative()` to both.
 - Ordering inside a layer uses `setDepth` with the constants in `D`.
+- Sprite art may declare `glow` (emissive characters), `alt` (second frame) or `frames` (a full strip; Omega has `PLAYER_IDLE` breathing frames then `PLAYER_CAST` casting frames, chosen in `drawHero` from time and `P.beaming`, flipped toward the aim). `textures.ts` builds, per frame, the sprite, its white flash silhouette and an additive halo (`TEX.glow2`, padded by `GLOW_PAD`). `drawEnemies` picks the frame from `e.t` and `ANIM[type]`, flips humanoids toward Omega and draws the halo over the sprite in a pooled ADD layer.
+- World layer order: ground → decals → `dark` (Omega-centered radial darkness, so only the floor dims) → hazards → shadows → enemies → glows → … Dust motes are view-only state in `WorldView` and freeze during time stop.
 - Sprites, bullets, shots, ghosts, clones and texts use grow-only pools that hide unused objects each frame. Lines, circles and particles are redrawn each frame in a few `Graphics` objects (normal and additive).
 - Screen shake jitters both camera scrolls by an integer offset; the vignette and hurt tint have `scrollFactor(0)`.
 
@@ -129,11 +137,21 @@ All damage to the player goes through `damagePlayer(sim, amount, continuous)`.
 
 ## Audio (`src/audio/Synth.ts`)
 
-Phaser's sound manager is disabled (`audio.noAudio`). `Synth` owns one AudioContext created on the first user gesture: `tone()`, `noise()`, a persistent beam drone gated by `setBeam()`, and per-key throttling.
+Phaser's sound manager is disabled (`audio.noAudio`). `Synth` owns one AudioContext created on the first user gesture. Graph: sfx bus + music bus → master gain → DynamicsCompressor → destination, plus a shared ConvolverNode reverb (generated noise impulse) fed by per-sound send gains. `tone()` / `noise()` take options for stereo pan, attack, reverb send and random detune; a persistent beam drone is gated by `setBeam()` (only on state change); per-key throttling lives in `GAP`.
+
+`sim.sfx(key, x?)` may pass the arena x of the event; `GameScene` forwards it and `Synth` maps it to a StereoPanner (±0.7). The x is carried in the event only, so it never touches determinism.
+
+`Music` (`src/audio/Music.ts`) is a look-ahead step sequencer (setInterval 25 ms, 140 ms horizon, 132 BPM, 64-step loop of Am · F · G · Em). `GameScene.update` calls `synth.setMood({ playing, level, boss, danger, frozen, over })` every frame; `Music` only re-mixes when the mood changes. Layers are chosen per step from the mood; danger and time stop drive a lowpass on the music bus. If a background tab falls behind, the scheduler skips ahead instead of firing late notes.
+
+## Title screen and cutscene
+
+Both are DOM overlays (`#menu.title`, `#cutOv`) holding their own 400×225 `<canvas>`, painted with the 2D API and scaled with `image-rendering: pixelated`; they never touch Phaser or the sim. Sprites come from `ui/pixels.ts` (`sprite('omega', n)`, enemy types, `'boss0'..'boss3'`, `'human'`), rasterized once from `render/art.ts`. Each runs its own `requestAnimationFrame` loop only while visible (`TitleScreen.start/stop`, `Cutscene.play/end`); time steps are clamped to ≥ 0 because the first rAF timestamp can precede `performance.now()`.
+
+Flow in `GameScene`: title → "Jogar" → cutscene if `settings.storySeen` is false (then a run) or straight to a run; "História" plays the cutscene and returns to the title; "Menu" on pause/game over calls `toTitle()` (fresh `Sim`, title loop restarted). `Cutscene` takes a `sfx` callback (wired to `Synth.play`, which accepts the sim's `SfxKey`s plus cutscene-only keys `alarm`, `rumble`, `reform`, `sting`). Shots are data: `{ dur, cap, cues, draw(ctx, t, dur) }`; `seek(t)` is public for playtests (`__singularidade.cut.seek(27.5)`). `.ov` has `z-index: 5`, above HUD children that set their own z-index.
 
 ## HUD (`src/ui/Hud.ts`)
 
-DOM over the canvas, scaled through the CSS variable `--u` (CSS pixels per game unit). Layout follows Vampire Survivors / 20 Minutes Till Dawn: XP strip on top, life bar and inventory (rebuilt only when `s.lv` changes) top-left, clock top-center, skill bar bottom-center with a conic cooldown driven by the `--cd` CSS variable. Icons are 8×8 `ICON_ART` in `src/render/art.ts`, rasterized to data URLs by `src/ui/icons.ts`. The small life bar under Ômega is drawn in the canvas by `WorldView.drawHero`.
+DOM over the canvas, scaled through the CSS variable `--u` (CSS pixels per game unit). Layout follows Vampire Survivors / 20 Minutes Till Dawn / Soul Knight: segmented XP strip on top; `.plate` framed panels (pixel border via stacked box-shadows, gold corner brackets via `::before` gradients) for the status block (Omega portrait, segmented HP bar with a delayed `.lag` trail), the clock (threat chip + tier pips) and the tallies; inventory (rebuilt only when `s.lv` changes) top-left; boss bar with portrait and lag trail; skill bar bottom-center with a conic cooldown driven by `--cd`, seconds left, and a `ready` flash on the frame a power comes back. One-shot CSS animations are restarted with `Hud.flash(el, cls)`. `#lowHp` opacity follows `--low`. Banners take a kind (`threat`, `boss`): `GameScene` marks the banner that follows a `threat` event, and `showBoss` restyles the boss banner. Icons are 8×8 `ICON_ART` in `src/render/art.ts`, rasterized to data URLs by `src/ui/icons.ts`. The small life bar under Ômega is drawn in the canvas by `WorldView.drawHero`.
 
 **Orientation and touch scale** (`src/ui/orientation.ts`): landscape only. On a touch device in portrait, CSS shows `#rotate` and hides `#wrap`, and `GameScene` pauses the run on the `portraitTouch` media query change. Starting a run on a touch device requests fullscreen + `screen.orientation.lock('landscape')` (Android; fails silently elsewhere). `fit()` sets `--u0`; `#stage` derives `--u` from it, ×1.5 for the HUD once `Hud.setTouch()` adds `.touch` (×1 for overlays, ×1.25 for the evolution screen, whose cards go side by side). On resize, `main.ts` calls `scale.getParentBounds()` before `scale.refresh()`, since refresh reuses the cached parent size.
 

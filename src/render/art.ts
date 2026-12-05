@@ -1,80 +1,215 @@
 // Hand-authored pixel clusters: '.' is transparent; each character is one pixel.
-export interface PixelArt { rows: string[]; pal: Record<string, string> }
+// `glow` lists emissive characters (eyes, visors, engines): textures.ts bakes them into an additive halo
+// so enemies stay readable in the dark arena, 20 Minutes Till Dawn style. `alt` is a second animation frame;
+// `frames` (when present) replaces rows/alt with a full animation strip.
+export interface PixelArt { rows: string[]; pal: Record<string, string>; glow?: string; alt?: string[]; frames?: string[][] }
+
+/** Second frame that only changes the bottom rows (legs, treads, hems). */
+const legs = (rows: string[], bottom: string[]) => [...rows.slice(0, rows.length - bottom.length), ...bottom];
+/** Second frame that swaps two characters everywhere (tread scroll, blinking lights). */
+const swap = (rows: string[], a: string, b: string) => rows.map(r => [...r].map(c => (c === a ? b : c === b ? a : c)).join(''));
 
 // Keep the 12×16 footprint: clones, ghosts and the player share this origin.
-export const PLAYER: PixelArt = {
-  rows: [
-    '....kkkk....',
-    '...kWYYyk...',
-    '...kYWWyk...',
-    '...kweewk...',
-    '....kYyk....',
-    '...kdYydk...',
-    '..kYWYYWyk..',
-    '.kYykWWkyyk.',
-    '.kYkYWWYkdk.',
-    '.kwkdYYdkwk.',
-    '..k.kYYk.k..',
-    '....kddk....',
-    '...kYkkYk...',
-    '...kykkyk...',
-    '..kydkkdyk..',
-    '..kkkkkkkk..',
-  ],
-  pal: { k: '#392638', d: '#9e5836', y: '#db973e', Y: '#ffd25e', W: '#fff1bc', w: '#fffceb', e: '#624160' },
+// Omega: a serene, luminous blue being floating with pointed feet, blank white eyes and a gold Ω mark
+// on the forehead. Two "electrons" orbit him on a tilted ellipse, passing in front of and behind the body.
+const OMEGA_HEAD = [
+  '....kkkk....',
+  '...kBooBk...',
+  '...kebbek...',
+  '...kbBBbk...',
+  '....kddk....',
+];
+const OMEGA_TORSO = ['..kkbBBbkk..', '.kbBBwwBBbk.', '.kbkbBBbkbk.'];
+const OMEGA_LEGS = ['..kbbkkbbk..', '..kbdkkdbk..', '...kbkkbk...', '...kwkkwk...', '....k..k....'];
+/** Rows 8–10 for each arm pose of the breathing cycle: hands at the sides, drifting out, open palms. */
+const ARMS = {
+  down: ['.kbkdBBdkbk.', '.kBkdbbdkBk.', '.kwkttttkwk.'],
+  mid: ['.kbkdBBdkbk.', '.kBkdbbdkBk.', 'kw.kttttk.wk'],
+  open: ['kbkkdBBdkkbk', 'wk.kdbbdk.kw', '...kttttk...'],
 };
+/** Casting the beam: the right arm reaches forward (WorldView flips him toward the aim). */
+const OMEGA_CAST = [
+  ...OMEGA_HEAD,
+  '..kkbBBbkkkk',
+  '.kbBBwwBBBBw',
+  '.kbkbBBbkkkk',
+  '.kbkdBBdk...',
+  '.kBkdbbdk...',
+  '.kwkttttk...',
+  ...OMEGA_LEGS,
+];
+
+/** Draws the two orbiting electrons (bright head + dim trail) for frame f of n. Behind the body they hide. */
+function orbit(rows: string[], f: number, n: number): string[] {
+  const g = rows.map(r => [...r.padEnd(12, '.')]);
+  const put = (a: number, ch: string) => {
+    const x = Math.round(5.5 + Math.cos(a) * 5.6), y = Math.round(8 + Math.sin(a) * 2.6 - Math.cos(a) * 3.2);
+    if (x < 0 || x > 11 || y < 0 || y > 15) return;
+    const front = Math.sin(a) > 0;
+    if (front || g[y][x] === '.') g[y][x] = ch;
+  };
+  for (const off of [0, Math.PI]) {
+    const a = (f / n) * Math.PI * 2 + off;
+    put(a - 0.5, 'S');
+    put(a, 's');
+  }
+  return g.map(r => r.join(''));
+}
+
+const POSES: (keyof typeof ARMS)[] = ['down', 'down', 'down', 'mid', 'open', 'open', 'open', 'open', 'mid', 'down', 'down', 'down'];
+/** Idle frames, then cast frames, in PLAYER.frames. */
+export const PLAYER_IDLE = POSES.length;
+export const PLAYER_CAST = 4;
+
+const IDLE_FRAMES = POSES.map((pose, f) => {
+  const rows = [...OMEGA_HEAD, ...OMEGA_TORSO, ...ARMS[pose], ...OMEGA_LEGS];
+  // The forehead mark breathes with the pose; the toes glow brighter when the palms open
+  if (pose === 'open') rows[14] = '...kekkek...';
+  return orbit(rows, f, PLAYER_IDLE);
+});
+const CAST_FRAMES = [0, 1, 2, 3].map(f => {
+  const rows = [...OMEGA_CAST];
+  if (f % 2) rows[6] = '.kbBBwwBBBBe';
+  return orbit(rows, f * 3, PLAYER_IDLE);
+});
+
+export const PLAYER: PixelArt = {
+  rows: IDLE_FRAMES[0],
+  frames: [...IDLE_FRAMES, ...CAST_FRAMES],
+  pal: {
+    k: '#0b2346', d: '#1f5fb8', b: '#3d8cf0', B: '#86c8ff', w: '#e6f6ff', e: '#ffffff',
+    o: '#ffd25e', t: '#0a1730', s: '#eefaff', S: '#5aa8ff',
+  },
+  glow: 'ewosS',
+};
+
+/** The human before the accident: a researcher in a lab coat (cutscene only). Faces right. */
+const HUMAN = ['..kkkk..', '.khhhhk.', '.kssssk.', '.kgssgk.', '..kssk..', '.kwwwwk.', 'kwWwwWwk', 'kswwwwsk', '.kwwwwk.', '.kpkkpk.', '.kp..pk.', '.kk..kk.'];
+export const HUMAN_ART: PixelArt = {
+  rows: HUMAN,
+  alt: legs(HUMAN, ['..kppk..', '..kppk..', '..kkkk..']),
+  pal: { k: '#1a1a24', h: '#3a2a20', s: '#d8a884', g: '#9fd8ff', w: '#c9d2dc', W: '#ffffff', p: '#2c3348' },
+};
+
+// Humanoids face right; WorldView flips them toward Omega.
+const SOLDIER = [
+  '...kkkk...',
+  '..kGGGgk..',
+  '.kGGgggGk.',
+  '.kkvvvvkk.',
+  '..ksSssk..',
+  '.kgGGgkkkk',
+  'kgGggkMMMm',
+  'kgkgggkkkk',
+  '.kbbbbk...',
+  '.kgk.kgk..',
+  '.kkk.kkk..',
+];
+const AGENT = [
+  '..kkkk...',
+  '.khhhhk..',
+  '.khssskk.',
+  '.kcLccck.',
+  '..ksssk..',
+  '.kbwrwbk.',
+  'kbbwrwbbk',
+  'kskbrbkMM',
+  '..kbbbk..',
+  '..kbkbk..',
+  '.kkk.kkk.',
+];
+const MASON = [
+  '....k....',
+  '...kPk...',
+  '..kPPPk..',
+  '.kPpppPk.',
+  '.kpkkkpk.',
+  'kpkekekpk',
+  '.kpkkkpk.',
+  '.kPyWyPk.',
+  'kPppyppPk',
+  'kPpppppPk',
+  'kppPpPppk',
+  'kkkkkkkkk',
+];
+const TANK = [
+  '.kkkkkkkkkkkkkk.',
+  'ktTkggggggggkTtk',
+  'kTtkgGGGGGGgktTk',
+  'ktTkgGkkkkGgkTtk',
+  'kTtkgkgsGgkgktTk',
+  'ktTkgkGGGgkgkTtk',
+  'kTtkgGkkkkGgktTk',
+  'ktTkgggddgggkTtk',
+  'kTtkgggggggykTtk',
+  'ktTkdggggggykTtk',
+  '.kkkkkkkkkkkkkk.',
+];
+const JET = [
+  '......kk........',
+  '.....kGk........',
+  'kk..kGgk........',
+  'krkkGggkkkkkk...',
+  'fFgGGGGGccGGGGkk',
+  'krkkgggkkkkkk...',
+  'kk..kggk........',
+  '.....kgk........',
+  '......kk........',
+];
+const ALIEN = [
+  '.....kkkk.....',
+  '....kaAAak....',
+  '...kaeAAeak...',
+  '..kkvvvvvvkk..',
+  '.kvVVVVVVVVvk.',
+  'kvvlvvLvvlvvvk',
+  '..kkvvvvvvkk..',
+  '....kbbbbk....',
+];
 
 export const ENEMY_ART: Record<string, PixelArt> = {
   soldier: {
-    rows: ['..kkkk..', '.kgGGgk.', 'kgGggggk', '.ksesk..', '.kgggkk.', 'kgGgkMMk', 'kgkgkmmk', '..kggkk.', '..gkkg..', '.kk..kk.'],
-    pal: { k: '#1c2028', g: '#526047', G: '#96a16b', s: '#c7a485', e: '#514550', M: '#a5a5a1', m: '#575d68' },
+    rows: SOLDIER,
+    alt: legs(SOLDIER, ['..kgkgk...', '..kkkkk...']),
+    pal: { k: '#141a12', g: '#4a5a32', G: '#7f9450', v: '#ff6a2a', s: '#a87a5c', S: '#d8a884', M: '#6d7078', m: '#c9ccd2', b: '#3a3226' },
+    glow: 'v',
   },
   agent: {
-    rows: ['..kkkk..', '.khhhhk.', '.kssssk.', '.kekkek.', '..kssk..', '.kbwrbk.', 'kbBwrbbk', 'kskbbksk', '..bkkb..', '.kk..kk.'],
-    pal: { k: '#151522', h: '#343345', s: '#c5a291', e: '#080e1c', b: '#34364e', B: '#656b83', w: '#d3cbd0', r: '#b85365' },
+    rows: AGENT,
+    alt: legs(AGENT, ['..kbbbk..', '..kkkk...']),
+    pal: { k: '#0e0e18', h: '#2a2938', s: '#c5a291', c: '#151522', L: '#ffffff', b: '#2c2e44', w: '#d8d2d8', r: '#e0405a', M: '#8a8f9e' },
+    glow: 'Lr',
   },
   mason: {
-    rows: ['...kk...', '..kPPk..', '.kPpppk.', '.kpkkpk.', '.kpeepk.', '..kppk..', '.kPyyPk.', 'kPpyyppk', 'kPpWpppk', '.kpPPpk.', 'kk.kk.kk'],
-    pal: { k: '#201727', p: '#503354', P: '#94658e', e: '#f18caa', y: '#c49b63', W: '#ebd8a0' },
+    rows: MASON,
+    alt: legs(MASON, ['.kpPpPpk.', '.kkkkkkk.']),
+    pal: { k: '#1d1226', p: '#4a2d58', P: '#8a5a9a', e: '#ff6aa0', y: '#c49b45', W: '#fff0b0' },
+    glow: 'eW',
   },
   tank: {
-    rows: [
-      '.kkkkkkkkkkkkkk.',
-      'ktTkggggggkTtTk',
-      'kttkgGGGGgktttk',
-      'kTTkgkkkkgkTTTk',
-      'kttkkgGGgkktttk',
-      'kTTkkGgggkkTTTk',
-      'kttkkggdgkktttk',
-      'kTTkgkkkkgkTTTk',
-      'kttkggggggktttk',
-      'kTtkdggggdkTtTk',
-      '.kkkkkkkkkkkkkk.',
-    ],
-    pal: { k: '#1b2028', t: '#393d43', T: '#73777a', g: '#515b40', G: '#8c9765', d: '#b0744e' },
+    rows: TANK,
+    alt: swap(TANK, 't', 'T'),
+    pal: { k: '#14181e', t: '#33373d', T: '#6c7074', g: '#4c5638', G: '#86925f', d: '#9a6a44', s: '#e8d27a', y: '#ffe08a' },
+    glow: 'y',
   },
   jet: {
-    rows: [
-      '......kk........',
-      '.....kGk........',
-      'kk..kGgk........',
-      'krkkGggkkkkkk...',
-      '.gGGGGGccGGGGgkk',
-      'krkkgggkkkkkk...',
-      'kk..kggk........',
-      '.....kgk........',
-      '......kk........',
-    ],
-    pal: { k: '#202334', g: '#535b75', G: '#a4aaba', r: '#e97c68', c: '#87d5dd' },
+    rows: JET,
+    alt: JET.map(r => r.replace('fF', 'Ff')),
+    pal: { k: '#1a1d2c', g: '#4e566e', G: '#a4aaba', r: '#ff6a58', c: '#8ff0ff', f: '#ffb23e', F: '#fff1c0' },
+    glow: 'rcfF',
   },
   alien: {
-    rows: ['.....kkkk.....', '....kaAAak....', '...kaeAAeak...', '..kkvvvvvvkk..', '.kvVVVVVVVVvk.', 'kvvlvvlvvlvvvk', '..kkvvvvvvkk..', '....k.k.k.k...'],
-    pal: { k: '#17282d', a: '#4e9e83', A: '#a7d6ad', e: '#1d3740', v: '#525268', V: '#9594ac', l: '#b1e5b8' },
+    rows: ALIEN,
+    alt: swap(ALIEN, 'l', 'L'),
+    pal: { k: '#10222a', a: '#3f8f74', A: '#a7e6bd', e: '#e8ff7a', v: '#4a4a62', V: '#9594ac', l: '#7dffb0', L: '#2a5a4a', b: '#6dffa8' },
+    glow: 'elb',
   },
   // Pointing right; the pivot is column 4, row 2 (see MISSILE_ORIGIN).
   missile: {
-    rows: ['kk.......', 'kfmmmmMrr', 'kfMMMMMrr', 'kk.......'],
-    pal: { k: '#252638', f: '#edb979', m: '#737889', M: '#bcc1cc', r: '#d95665' },
+    rows: ['kk.......', 'FfmmmmMrr', 'fFMMMMMrr', 'kk.......'],
+    alt: ['kk.......', 'fFmmmmMrr', 'FfMMMMMrr', 'kk.......'],
+    pal: { k: '#252638', f: '#ffb23e', F: '#fff1c0', m: '#737889', M: '#bcc1cc', r: '#ff5665' },
+    glow: 'fFr',
   },
 };
 export const MISSILE_ORIGIN = { x: 4 / 9, y: 2 / 4 };
@@ -118,6 +253,9 @@ export const BOSS_ROWS: string[][] = [
     '...kaakkkaak....',
   ],
 ];
+
+/** Emissive characters per boss: eyes everywhere, plus Titan's cracks and Sentinel's visor/thrusters. */
+export const BOSS_GLOW = ['e', 'ea', 'ea', 'ea'];
 
 /** Material ramps: outline, hair, highlight, skin, light, eyes, cloak, armor, core, hands, legs, boots. */
 export const BOSS_PALETTES: Record<string, string>[] = [

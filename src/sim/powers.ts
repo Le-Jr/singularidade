@@ -39,7 +39,7 @@ export function doErase(sim: Sim) {
   P.erCd = s.up.eraseCd;
   s.invert = 0.09;
   s.shake = 7;
-  sim.sfx('erase');
+  sim.sfx('erase', P.x);
   const rIn = 65 * s.up.eraseR, rOut = 120 * s.up.eraseR;
   shockRing(sim, P.x, P.y, 0.38, rOut, rIn, false);
   let n = 0;
@@ -70,12 +70,12 @@ export function doTp(sim: Sim, input: SimInput) {
     len = Math.min(150, dist(P.x, P.y, input.aimX, input.aimY));
   }
   s.fx.ghosts.push({ x: P.x, y: P.y, life: 0.45 });
-  for (let i = 0; i < 14; i++) part(sim, P.x, P.y, (fxRnd() - 0.5) * 50, (fxRnd() - 0.5) * 50, 0.4, 0xffe9a8);
+  for (let i = 0; i < 14; i++) part(sim, P.x, P.y, (fxRnd() - 0.5) * 50, (fxRnd() - 0.5) * 50, 0.4, 0xbfe6ff);
   P.x = clamp(P.x + Math.cos(a) * len, 8, W - 8);
   P.y = clamp(P.y + Math.sin(a) * len, 10, H - 10);
   P.inv = 0.45;
   P.tpCd = s.up.tpCd;
-  sim.sfx('tp');
+  sim.sfx('tp', P.x);
   const bl = s.up.tpBlast;
   shockRing(sim, P.x, P.y, 0.25, bl);
   for (const e of s.enemies) if (!e.dead && dist(P.x, P.y, e.x, e.y) < bl + e.r) hurt(sim, e, 160 * s.dmgMult);
@@ -88,7 +88,7 @@ export function doTime(sim: Sim) {
   s.freeze = 1.5 + 1.5 * s.up.time;
   s.tsCd = s.tsMax;
   s.invert = 0.06;
-  sim.sfx('boss');
+  sim.sfx('freeze');
   shockRing(sim, s.P.x, s.P.y, 0.5, 260);
   sim.banner('Tempo parado', '', 1);
 }
@@ -120,7 +120,7 @@ export function updateStrikes(sim: Sim, dt: number) {
     if (st.t > 0 || st.done) continue;
     st.done = true;
     s.shake = Math.max(s.shake, 4);
-    sim.sfx('boom');
+    sim.sfx('meteor', st.x);
     boom(sim, st.x, st.y, 26, [0xfff6d6, 0xffd25e, 0x9be8ff]);
     for (const e of s.enemies) if (!e.dead && dist(st.x, st.y, e.x, e.y) < 22 + e.r) hurt(sim, e, 260 * s.dmgMult);
     compact(s.bullets, b => dist(st.x, st.y, b.x, b.y) > 22);
@@ -140,7 +140,7 @@ export function updateAttacks(sim: Sim, dt: number) {
         const a = P.aim + (bi - (nb - 1) / 2) * 0.12 + (sim.rnd() - 0.5) * 0.04;
         s.shots.push({ x: P.x + ca * 6, y: P.y + sa * 6, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, life: 1.3, dmg: 7 * s.dmgMult });
       }
-      sim.sfx('shot');
+      sim.sfx('shot', P.x);
     }
     return;
   }
@@ -148,19 +148,19 @@ export function updateAttacks(sim: Sim, dt: number) {
   for (const e of s.enemies) {
     if (!e.dead && segDist(e.x, e.y, P.x, P.y, x2, y2) < e.r + 4 * s.up.beamW) {
       hurt(sim, e, 170 * s.up.beamDmg * s.dmgMult * dt, true);
-      if (fxRnd() < 0.25) part(sim, e.x, e.y, (fxRnd() - 0.5) * 50, (fxRnd() - 0.5) * 50, 0.25, 0xfff3c0);
+      if (fxRnd() < 0.25) part(sim, e.x, e.y, (fxRnd() - 0.5) * 50, (fxRnd() - 0.5) * 50, 0.25, 0xcfeeff);
     }
   }
   compact(s.bullets, b => {
     if (segDist(b.x, b.y, P.x, P.y, x2, y2) < 5 * s.up.beamW) {
-      if (fxRnd() < 0.5) part(sim, b.x, b.y, (fxRnd() - 0.5) * 30, (fxRnd() - 0.5) * 30, 0.2, 0xffe9a8);
+      if (fxRnd() < 0.5) part(sim, b.x, b.y, (fxRnd() - 0.5) * 30, (fxRnd() - 0.5) * 30, 0.2, 0xcfeeff);
       return false;
     }
     return true;
   });
   if (fxRnd() < 0.7) {
     const k = fxRnd() * 300;
-    part(sim, P.x + ca * k, P.y + sa * k, (fxRnd() - 0.5) * 20, (fxRnd() - 0.5) * 20, 0.25, 0xffd25e);
+    part(sim, P.x + ca * k, P.y + sa * k, (fxRnd() - 0.5) * 20, (fxRnd() - 0.5) * 20, 0.25, 0x86c8ff);
   }
 }
 
