@@ -1,45 +1,37 @@
-// Rasterizes code-defined pixel art (render/art.ts) to plain DOM canvases, for everything outside Phaser:
-// HUD icons, the title screen and the story cutscene. Results are cached per key.
-import { BOSS_PALETTES, BOSS_ROWS, ENEMY_ART, HUMAN_ART, PLAYER, type PixelArt } from '../render/art.ts';
+// Bakes the game's figures (render/figures.ts) to plain DOM canvases, for everything outside Phaser:
+// HUD icons and portraits, the title screen, the boss cut-in and the story cutscene. Results are cached.
+import { BOSS_FIG, ENEMY_FIG, HUMAN, OMEGA, SHIELD, TURRET, type Figure } from '../render/figures.ts';
+import { bake, type Baked, type Rig } from '../render/rig.ts';
 
-export function rasterize(rows: string[], pal: Record<string, string>): HTMLCanvasElement {
+export function toCanvas(b: Baked): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = Math.max(...rows.map(r => r.length));
-  c.height = rows.length;
-  const x = c.getContext('2d')!;
-  rows.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) {
-      const p = pal[row[i]];
-      if (!p) continue;
-      x.fillStyle = p;
-      x.fillRect(i, j, 1, 1);
-    }
-  });
+  c.width = b.w;
+  c.height = b.h;
+  c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(b.px), b.w, b.h), 0, 0);
   return c;
+}
+
+/** Bakes any rig centered in a w×h unit box. */
+export const rigCanvas = (rig: Rig, w: number, h = w, scale = 1) => toCanvas(bake(rig, w, h, scale));
+
+/** Figure by name: 'omega', 'human', 'shield', 'turret', an enemy type or 'boss0'..'boss3'. */
+export function figureOf(name: string): Figure {
+  if (name === 'omega') return OMEGA;
+  if (name === 'human') return HUMAN;
+  if (name === 'shield') return SHIELD;
+  if (name === 'turret') return TURRET;
+  return name.startsWith('boss') ? BOSS_FIG[+name.slice(4)] : ENEMY_FIG[name];
 }
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-/** Frame `n` of an art (frames strip, or rows/alt). */
-function frameRows(art: PixelArt, n: number): string[] {
-  const len = art.frames?.length ?? 2, i = ((Math.floor(n) % len) + len) % len;
-  if (art.frames) return art.frames[i];
-  return i && art.alt ? art.alt : art.rows;
-}
-
 /**
- * Sprite canvas by name: 'omega' (frame n of the player strip), 'human', an enemy type ('soldier', 'jet'…)
- * or 'boss0'..'boss3'. Frame n wraps.
+ * One frame of a clip, baked at `scale` px per unit (large scales get real detail, not bigger pixels).
+ * `t` is in seconds and loops at the clip's own rate; pass a clip with one frame, or `at`, for a still.
  */
-export function sprite(name: string, n = 0): HTMLCanvasElement {
-  n = Math.floor(n);
-  const key = name + ':' + n;
-  let c = cache.get(key);
-  if (c) return c;
-  if (name === 'omega') c = rasterize(frameRows(PLAYER, n), PLAYER.pal);
-  else if (name === 'human') c = rasterize(frameRows(HUMAN_ART, n), HUMAN_ART.pal);
-  else if (name.startsWith('boss')) { const id = +name.slice(4); c = rasterize(BOSS_ROWS[id], BOSS_PALETTES[id]); }
-  else c = rasterize(frameRows(ENEMY_ART[name], n), ENEMY_ART[name].pal);
-  cache.set(key, c);
-  return c;
+export function sprite(name: string, clip: string, t = 0, scale = 1, at?: number): HTMLCanvasElement {
+  const fig = figureOf(name), c = fig.clips[clip], i = at ?? ((Math.floor(t * c.fps) % c.n) + c.n) % c.n, key = `${name}:${clip}:${i}:${scale}`;
+  let img = cache.get(key);
+  if (!img) cache.set(key, img = toCanvas(bake(fig.draw(c.from + i, scale >= 3), fig.w, fig.h, scale)));
+  return img;
 }

@@ -1,6 +1,6 @@
 // Damage, kills, XP and enemy bullet helpers.
 import { bossDown } from './bosses.ts';
-import { boom, decal, floatText, part, shockRing } from './fx.ts';
+import { blast, boom, corpse, decal, floatText, part, shockRing } from './fx.ts';
 import type { Sim } from './Sim.ts';
 import { bScale, dmScale, xpToNext } from './state.ts';
 import type { Color, Enemy } from './types.ts';
@@ -13,7 +13,7 @@ export function shoot(sim: Sim, x: number, y: number, a: number, spd: number, r:
   const s = sim.s;
   if (s.bullets.length > MAX_BULLETS) return;
   const k = spd * bScale(s);
-  s.bullets.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k, r, col, dmg: dmg * dmScale(s), dead: false });
+  s.bullets.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k, r, col, dmg: dmg * dmScale(s), dead: false, t: 0, gz: false });
 }
 
 export function ring(sim: Sim, x: number, y: number, n: number, spd: number, r: number, col: Color, dmg: number, off: number) {
@@ -49,6 +49,7 @@ export function kill(sim: Sim, e: Enemy, mode: 'normal' | 'erase') {
   s.kills++;
   s.score += Math.round(e.score * (mode === 'erase' ? 2 : 1) * (1 + s.t / 120));
   gainXp(sim, e.xp);
+  corpse(sim, e, mode === 'erase');
   if (mode === 'erase') {
     s.erased++;
     const half = e.r * 1.2;
@@ -61,6 +62,12 @@ export function kill(sim: Sim, e: Enemy, mode: 'normal' | 'erase') {
     boom(sim, e.x, e.y, e.boss ? 90 : 10 + e.r * 2, DEATH_COLORS[e.type] ?? DEFAULT_DEATH);
     sim.sfx(e.boss ? 'big' : e.r >= 6 ? 'boom' : 'kill', e.x);
     decal(sim, e.x, e.y + e.r * 0.4, e.boss ? 30 : e.r + 3, (DEATH_COLORS[e.type] ?? DEFAULT_DEATH)[0], e.boss ? 20 : 7);
+    if (e.boss) {
+      // A chain of explosions walks over the falling hero, ending in a big one
+      for (let i = 0; i < 9; i++) blast(sim, e.x + (fxRnd() - 0.5) * e.r * 3, e.y + (fxRnd() - 0.5) * e.r * 3, 12 + fxRnd() * 8, i * 0.1);
+      blast(sim, e.x, e.y, 46, 0.95);
+      shockRing(sim, e.x, e.y, 0.8, 200);
+    } else if (e.r >= 6) blast(sim, e.x, e.y, e.r * 2.2);
     if (e.r >= 6) s.shake = Math.max(s.shake, 3);
   }
   if (e.boss) bossDown(sim, e);
@@ -115,6 +122,7 @@ function die(sim: Sim) {
   s.over = true;
   s.overT = 1.5;
   s.shake = 12;
+  shockRing(sim, P.x, P.y, 0.6, 90);
   sim.sfx('over');
   for (let i = 0; i < 120; i++) {
     const a = fxRnd() * TAU, v = 10 + fxRnd() * 120;

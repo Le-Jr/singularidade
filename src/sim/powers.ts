@@ -1,6 +1,6 @@
 // Omega's powers: bolts, beam, erase, teleport, time stop, clones, falling stars.
 import { hurt, kill } from './combat.ts';
-import { boom, floatText, part, shockRing } from './fx.ts';
+import { blast, boom, floatText, part, shockRing } from './fx.ts';
 import type { Sim } from './Sim.ts';
 import type { Enemy, GameState, SimInput } from './types.ts';
 import { clamp, compact, dist, fxRnd, H, segDist, TAU, W } from './util.ts';
@@ -122,6 +122,8 @@ export function updateStrikes(sim: Sim, dt: number) {
     s.shake = Math.max(s.shake, 4);
     sim.sfx('meteor', st.x);
     boom(sim, st.x, st.y, 26, [0xfff6d6, 0xffd25e, 0x9be8ff]);
+    blast(sim, st.x, st.y, 20);
+    shockRing(sim, st.x, st.y, 0.3, 30);
     for (const e of s.enemies) if (!e.dead && dist(st.x, st.y, e.x, e.y) < 22 + e.r) hurt(sim, e, 260 * s.dmgMult);
     compact(s.bullets, b => dist(st.x, st.y, b.x, b.y) > 22);
   }

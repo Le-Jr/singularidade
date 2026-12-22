@@ -64,30 +64,18 @@ export class TitleScreen {
     searchlight(c, 345, HORIZON, -Math.PI / 2 + Math.sin(t * 0.37 + 2) * 0.6, '255,230,190', 0.12, 200);
     facility(c, t, 100, true);
     ground(c);
-    // Soldiers marching along the fence line, visors glowing
-    for (let i = 0; i < 9; i++) {
-      const x = ((t * 7 + i * 46) % (W + 40)) - 20, f = ((t * 6 + i) | 0) % 2;
-      blit(c, sprite('soldier', f), x, HORIZON + 4, 1);
-    }
+    // The army holds the fence line: a tank rolls by, soldiers patrol with their visors glowing
+    const tx = ((t * 5) % (W + 160)) - 80;
+    blit(c, sprite('tank', 'walk', t), tx, HORIZON + 6);
+    blit(c, sprite('turret', 'aim', 0, 1, 21), tx, HORIZON + 6);
+    for (let i = 0; i < 8; i++) blit(c, sprite('soldier', 'walk', t + i * 0.13), ((t * 9 + i * 56) % (W + 40)) - 20, HORIZON + 14 + (i % 3) * 5);
     // A jet crossing high every 9 s
     const jt = t % 9;
-    if (jt < 2.4) {
-      const x = -30 + (jt / 2.4) * (W + 60);
-      blit(c, sprite('jet', ((t * 14) | 0) % 2), x, 44, 1);
-    }
-    // Omega above the broken dome, with two faint orbit rings around him
-    const ox = 300, oy = 78;
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = 'rgba(120,190,255,0.22)';
-    for (const k of [0, 1]) {
-      c.beginPath();
-      c.ellipse(ox, oy, 44, 12, t * 0.6 + k * Math.PI / 2.5 - 0.5, 0, TAU);
-      c.stroke();
-    }
-    c.restore();
-    light(c, ox, HORIZON - 30, 70, '80,150,255', 0.12);
-    omega(c, t, ox, oy, 4, { flip: true, shadowY: HORIZON + 20 });
+    if (jt < 2.4) blit(c, sprite('jet', 'walk', t), -30 + (jt / 2.4) * (W + 60), 40);
+    // Omega above the broken dome
+    const ox = 296, oy = 84;
+    light(c, ox, HORIZON - 30, 80, '80,150,255', 0.14);
+    omega(c, t, ox, oy, 5, { flip: true, shadowY: HORIZON + 26 });
     // Dust rising through his light
     for (const m of this.motes) {
       m.y -= m.v / 60;

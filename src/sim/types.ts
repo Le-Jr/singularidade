@@ -46,7 +46,7 @@ export interface Enemy {
   ca: number;
 }
 
-export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; col: Color; dmg: number; dead: boolean }
+export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; col: Color; dmg: number; dead: boolean; /** Age (s). */ t: number; /** Already counted as a graze. */ gz: boolean }
 export interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number }
 export interface Strike { x: number; y: number; t: number; done: boolean }
 
@@ -62,6 +62,11 @@ export interface Ghost { x: number; y: number; life: number }
 /** Scorch mark left on the floor by a kill. `rot` and `col` only vary the drawing. */
 export interface Decal { x: number; y: number; r: number; col: Color; life: number; max: number; rot: number }
 
+/** Animated explosion of radius `r`. A negative `t` is a fuse. */
+export interface Blast { x: number; y: number; r: number; t: number }
+/** What is left of an enemy for a moment: a burst silhouette, or a rising dissolve when erased. */
+export interface Corpse { type: EnemyType; /** Boss id. */ id: number; x: number; y: number; ang: number; t: number; dur: number; erased: boolean }
+
 export interface Powers {
   bolts: number;
   beamW: number; beamDmg: number;
@@ -76,6 +81,8 @@ export interface GameState {
   seed: number;
   t: number;
   score: number; kills: number; erased: number; heroes: number;
+  /** Near misses. Bragging rights only: no effect on score or balance. */
+  grazes: number;
   lvl: number; xp: number; dmgMult: number;
   P: Player;
   enemies: Enemy[];
@@ -83,7 +90,7 @@ export interface GameState {
   shots: Shot[];
   hazards: Hazard[];
   strikes: Strike[];
-  fx: { parts: Particle[]; rings: Ring[]; texts: FloatText[]; ghosts: Ghost[]; decals: Decal[] };
+  fx: { parts: Particle[]; rings: Ring[]; texts: FloatText[]; ghosts: Ghost[]; decals: Decal[]; blasts: Blast[]; corpses: Corpse[] };
   spawnT: number;
   nextBoss: number; bossCount: number; boss: Enemy | null;
   shake: number; invert: number;
@@ -113,7 +120,7 @@ export interface SimInput {
 
 export type SfxKey =
   | 'shot' | 'impact' | 'kill' | 'boom' | 'big' | 'erase' | 'erasekill' | 'tp' | 'hit' | 'shield' | 'lvl' | 'offer' | 'pick'
-  | 'boss' | 'bossdown' | 'zap' | 'warn' | 'freeze' | 'unfreeze' | 'meteor' | 'over' | 'start' | 'ui';
+  | 'boss' | 'bossdown' | 'zap' | 'warn' | 'freeze' | 'unfreeze' | 'meteor' | 'graze' | 'gun' | 'cannon' | 'chime' | 'volley' | 'over' | 'start' | 'ui';
 
 export interface UpgradeCard { id: UpgradeId; name: string; desc: string; isNew: boolean; level: number; max: number }
 

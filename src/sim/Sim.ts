@@ -3,7 +3,7 @@ import { spawnBoss, updateHazards } from './bosses.ts';
 import { damagePlayer } from './combat.ts';
 import { threatName } from './data/enemies.ts';
 import { spawnEnemy, updateSpawner, updEnemy } from './enemies.ts';
-import { part, updateFx } from './fx.ts';
+import { boom, part, shockRing, updateFx } from './fx.ts';
 import { aimAngle, doErase, doTime, doTp, updateAttacks, updateClones, updateShots, updateStrikes } from './powers.ts';
 import { createState } from './state.ts';
 import type { GameState, SfxKey, SimEvent, SimInput } from './types.ts';
@@ -12,6 +12,11 @@ import { chooseUpgrade, openUpgrade } from './upgrades.ts';
 
 /** Fixed simulation step (s). */
 export const STEP = 1 / 60;
+
+/** Time left on `overT` when Omega's body finally dissolves (s). */
+export const LAST_LIGHT = 0.4;
+/** How close a bullet passes to count as a graze (px beyond its radius). */
+const GRAZE = 9;
 
 export class Sim {
   readonly s: GameState;
@@ -44,7 +49,14 @@ export class Sim {
 
     if (s.over) {
       for (const b of s.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
+      const was = s.overT;
       if (s.overT > 0 && (s.overT -= dt) <= 0) this.emit({ type: 'game-over' });
+      // Last light: the body lets go just before the game-over screen
+      if (was > LAST_LIGHT && s.overT <= LAST_LIGHT) {
+        boom(this, P.x, P.y, 90, [0xffffff, 0xbfe6ff, 0x3d8cf0]);
+        shockRing(this, P.x, P.y, 0.4, 160, 60, false);
+        s.shake = 8;
+      }
       return;
     }
     if (s.pendingUp > 0 && (s.upDelay -= dt) <= 0) { openUpgrade(this); return; }
@@ -105,11 +117,17 @@ export class Sim {
     for (const b of s.bullets) {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      b.t += dt;
       if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) { b.dead = true; continue; }
       if (!P.dead && P.inv <= 0 && Math.abs(b.x - P.x) < b.r + 3 && Math.abs(b.y - P.y) < b.r + 3 && dist(b.x, b.y, P.x, P.y) < b.r + 2.5) {
         b.dead = true;
         damagePlayer(this, b.dmg);
         for (let i = 0; i < 5; i++) part(this, b.x, b.y, (fxRnd() - 0.5) * 60, (fxRnd() - 0.5) * 60, 0.25, b.col);
+      } else if (!b.gz && !P.dead && P.inv <= 0 && Math.abs(b.x - P.x) < b.r + GRAZE && dist(b.x, b.y, P.x, P.y) < b.r + GRAZE) {
+        b.gz = true;
+        s.grazes++;
+        this.sfx('graze', b.x);
+        for (let i = 0; i < 3; i++) part(this, (b.x + P.x) / 2, (b.y + P.y) / 2, -b.vx * 0.4 + (fxRnd() - 0.5) * 60, -b.vy * 0.4 + (fxRnd() - 0.5) * 60, 0.22, 0xe6f6ff);
       }
     }
     compact(s.bullets, b => !b.dead);

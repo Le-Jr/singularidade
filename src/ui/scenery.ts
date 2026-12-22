@@ -1,6 +1,5 @@
 // Painted pixel scenery for the title screen and the story cutscene: a plain 2D canvas at the game's
 // 400×225 resolution, scaled up with nearest-neighbor by CSS. No Phaser; cosmetic Math.random only.
-import { PLAYER_IDLE } from '../render/art.ts';
 import { H, TAU, W } from '../sim/util.ts';
 import { sprite } from './pixels.ts';
 
@@ -140,27 +139,42 @@ export function light(c: Ctx, x: number, y: number, r: number, col: string, alph
   c.restore();
 }
 
-/** Draws a sprite canvas with its top-left at integer coordinates, optionally mirrored, glowing or faded. */
-export function blit(c: Ctx, img: HTMLCanvasElement, x: number, y: number, scale = 1, o: { flip?: boolean; alpha?: number; glow?: string; blur?: number } = {}) {
-  const w = img.width * scale, h = img.height * scale;
+/** Draws a baked sprite centered on (x, y), optionally mirrored, glowing or faded. */
+export function blit(c: Ctx, img: HTMLCanvasElement, x: number, y: number, o: { flip?: boolean; alpha?: number; glow?: string; blur?: number } = {}) {
+  const px = Math.round(x - img.width / 2), py = Math.round(y - img.height / 2);
   c.save();
   c.globalAlpha = o.alpha ?? 1;
   if (o.glow) { c.shadowColor = o.glow; c.shadowBlur = o.blur ?? 8; }
-  if (o.flip) { c.translate(Math.round(x) + w, Math.round(y)); c.scale(-1, 1); c.drawImage(img, 0, 0, w, h); }
-  else c.drawImage(img, Math.round(x), Math.round(y), w, h);
+  if (o.flip) { c.translate(px + img.width, py); c.scale(-1, 1); c.drawImage(img, 0, 0); }
+  else c.drawImage(img, px, py);
   c.restore();
 }
 
-/** Omega floating with his breathing cycle, body light and the shadow under him. (x, y) is his center. */
-export function omega(c: Ctx, t: number, x: number, y: number, scale: number, o: { flip?: boolean; alpha?: number; shadowY?: number } = {}) {
-  const bob = Math.sin(t * 2.4) * 1.5 * scale * 0.5, a = o.alpha ?? 1;
+/** Omega floating with his body light, orbiting electrons and the shadow under him. (x, y) is his center. */
+export function omega(c: Ctx, t: number, x: number, y: number, scale: number, o: { flip?: boolean; alpha?: number; shadowY?: number; clip?: string; at?: number } = {}) {
+  const bob = Math.sin(t * 2.4) * 0.9 * scale, a = o.alpha ?? 1;
   if (o.shadowY !== undefined) {
     c.fillStyle = `rgba(0,0,0,${0.4 * a})`;
-    c.beginPath(); c.ellipse(x, o.shadowY, (5 + bob * 0.3) * scale, 1.4 * scale, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(x, o.shadowY, (7 + bob * 0.2) * scale, 1.4 * scale, 0, 0, TAU); c.fill();
   }
-  light(c, x, y + bob, 30 * scale, '110,180,255', 0.22 * a);
-  const img = sprite('omega', ((t * 8) | 0) % PLAYER_IDLE);
-  blit(c, img, x - 6 * scale, y + bob - 8 * scale, scale, { flip: o.flip, alpha: a, glow: 'rgba(120,200,255,0.9)', blur: 4 * scale });
+  light(c, x, y + bob, 34 * scale, '110,180,255', 0.26 * a);
+  electrons(c, t, x, y + bob, scale, a, false);
+  blit(c, sprite('omega', o.clip ?? 'idle', t, scale, o.at), x, y + bob, { flip: o.flip, alpha: a, glow: 'rgba(120,200,255,0.9)', blur: 4 * scale });
+  electrons(c, t, x, y + bob, scale, a, true);
+}
+
+/** The two electrons on crossed orbits, split into the halves behind and in front of the body. */
+function electrons(c: Ctx, t: number, x: number, y: number, scale: number, a: number, front: boolean) {
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (let o = 0; o < 2; o++) for (let i = 0; i < 26; i++) {
+    const q = t * 3 + o * 2.6 - i * 0.06, tilt = o ? 0.5 : -0.5, u = Math.cos(q) * 14 * scale, v = Math.sin(q) * 4.5 * scale;
+    if (Math.sin(q) > 0 !== front) continue;
+    c.fillStyle = i < 2 ? `rgba(255,255,255,${a})` : `rgba(134,200,255,${(1 - i / 26) * 0.8 * a})`;
+    const s = i < 2 ? Math.max(2, scale * 0.8) : 1;
+    c.fillRect(Math.round(x + u * Math.cos(tilt) - v * Math.sin(tilt) - s / 2), Math.round(y + u * Math.sin(tilt) + v * Math.cos(tilt) - s / 2), s, s);
+  }
+  c.restore();
 }
 
 /** Dark band fading in from the left, so DOM text stays readable over the art. */

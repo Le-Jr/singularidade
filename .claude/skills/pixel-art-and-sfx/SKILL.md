@@ -5,7 +5,7 @@ description: Art and audio direction for Singularidade — the code-defined pixe
 
 # Pixel art and synthesized audio
 
-There are **no image or audio files**. Every sprite is a string grid in `src/render/art.ts`, turned into textures by `src/render/textures.ts`; every sound is synthesized in `src/audio/Synth.ts`. Keep it that way unless the user asks otherwise.
+There are **no image or audio files**. Every character is a posed figure in `src/render/figures.ts`, rasterized by `src/render/rig.ts` and packed into atlases by `src/render/textures.ts`; every sound is synthesized in `src/audio/Synth.ts`. Keep it that way unless the user asks otherwise.
 
 ## Visual direction
 
@@ -17,25 +17,23 @@ There are **no image or audio files**. Every sprite is a string grid in `src/ren
 
 ## Sprite format
 
+A figure is a box, a set of clips and a pose function that returns a `Rig`:
+
 ```ts
-export const ENEMY_ART = {
-  soldier: {
-    rows: ['..gggg..', '.gGGGGg.', /* ... */],
-    pal: { g: '#4f6b2f', G: '#6d8b3c', s: '#e0b48a', k: '#22201c' },
-  },
-};
+const SKIN = mat('#7a4a30', '#b87a52', '#e8b48a'), EYE = glowMat('#ff5a3c', '#fff6d6');
+drone: figure(26, 24, [
+  ['walk', 8, 10, k => new Rig('#120a14').cap(SKIN, 0, -4, 3, 0, 4, 2).sep().ell(SKIN, 0, -7, 3).dot(EYE, 1, -7)],
+]),
 ```
 
-- One char = one pixel, `.` (or any char missing from `pal`) is transparent. Rows can differ in length; width = longest row.
-- Lowercase/uppercase pairs = dark/light shade of the same material (`g`/`G`).
-- Sizes: regular enemies 8×10 to 16×11, player 12×16, bosses 16×16 template drawn at 2× or 3×. Keep new enemies ≤ 16 px so the arena stays readable.
-- Outline with a near-black of the sprite's own hue (`k`), not pure black.
-- A white silhouette (`<key>:flash`) is generated automatically for the 60 ms hit flash.
-- `glow: 'vr'` marks emissive characters (eyes, visors, engines): they become an additive halo texture (`TEX.glow2`) that pulses over the sprite. Every enemy should have one so it reads in the dark arena.
-- `frames: [[...], ...]` is a full animation strip (Ômega: `PLAYER_IDLE` + `PLAYER_CAST`; keep his 12×16 footprint).
-- `alt: [...]` is a second animation frame; build it with `legs(rows, bottomRows)` or `swap(rows, a, b)` in art.ts. Rate per type is `ANIM` in WorldView; humanoids in `FACES` flip toward Omega, `FLYING` ones get a detached shadow.
-- Rotated sprites (missile) declare their pivot (see `MISSILE_ORIGIN`) and point right (angle 0).
-- Bosses share `HERO_ROWS` recolored by `BOSS_PALETTES[id]` (keys documented in the `game-content` skill).
+- Clips are `[name, frames, fps, (phase 0..1, index, hi) => Rig]`. Coordinates are game units from the center of the box, y down.
+- Shapes: `cap` (tapered capsule), `ell`, `poly`, `box`, `dot` (snapped pixel), `limb` (two segments), `ribbon`. Later shapes cover earlier ones; `sep()` puts a dark contact line around the next one.
+- `mat(dark…light)` ramps have 3 to 6 steps. `glowMat` ignores the light and feeds the additive halo; every enemy needs some, so it reads in the dark arena.
+- `hi` is true at 3× and above (title, cutscene, cut-in): add fine anatomy only there.
+- The outline is a near-black of the figure's own hue. Leave a 1 px margin: `tests/figures.test.ts` fails when a frame touches the edge of its box.
+- White silhouettes and halos are generated per frame (`flashOf(n)`, `glowOf(n)`). Heroes lighten instead of flashing white.
+- Anything that aims is pre-baked per direction (`TURRET_DIRS`, `MISSILE_DIRS`, `CAST_DIRS`), never rotated at runtime.
+- Boxes are bigger than hitboxes (`r` in the sim). Art never changes collisions.
 
 ## Palette
 
@@ -64,11 +62,12 @@ Put Ômega-related visuals in the `hero` layer and world visuals in the `world` 
 Mix: sfx bus + music bus → master → compressor, plus a convolver reverb fed by per-sound sends. Primitives:
 - `tone(f1, f2, dur, type, vol, { delay, pan, attack, send, detune })` — oscillator with exponential pitch sweep and volume decay.
 - `noise(dur, vol, freqHz, { pan, type, q, sweepTo, send })` — filtered looping white noise.
+- `fm(f, ratio, index, dur, vol, opts)`: bells, glass and struck metal; `crackle(dur, vol, pan)`: falling debris.
 - `arp(notes, step, type, vol)` for jingles, `siren()` for the boss alert.
 
 Pass the event's arena x (`sim.sfx('kill', e.x)`) for stereo panning. Use `detune: true` on anything that repeats a lot. Recipes and the soundtrack layer table are in `docs/09-arte-e-audio.md`; keep it in sync.
 
-The soundtrack (`Music`) reads a `MusicMood` set every frame by `GameScene` (threat level 0–3, boss, danger, frozen, playing, over). Add layers in `Music.play(step, t)`; keep the music bus quieter than sfx.
+The soundtrack (`Music`) reads a `MusicMood` set every frame by `GameScene` (threat level 0–3, boss, danger, frozen, playing, over). Songs are data (`MAIN`, `BOSS_SONGS`): check long lead notes against the bar's chord. Add layers in `playRun`/`playTitle`/`playStory`; keep the music bus quieter than sfx.
 
 To add one: add the key to `SfxKey` (`sim/types.ts`), a `case` in `Synth.play`, an optional throttle in `GAP`, and call `sim.sfx('<key>', x)` from the sim. Keep volumes ≤ 0.1 (0.3 for big noise) and throttle anything that can fire many times per frame. Audio only starts after a user gesture (`Synth.init()` on "DESPERTAR" or the M key).
 

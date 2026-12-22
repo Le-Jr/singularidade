@@ -9,17 +9,17 @@ index.html            DOM: <canvas id="game">, HUD (#hud), overlays (#menu, #pau
 src/main.ts           fit() sizes #stage to 16:9 and sets --u; creates Phaser.Game (WebGL, pixelArt, Scale.FIT)
 src/scenes/GameScene  run flow + fixed-step loop; routes SimEvents to audio and HUD
 src/sim/              game logic, no Phaser/DOM (runs in Node)
-src/render/           art data, procedural textures, WorldView (draws GameState)
+src/render/           rig (pixel-art rasterizer), figures and iconArt (posed art), textures (atlases), WorldView (draws GameState)
 src/input/Controls    keyboard, mouse, touch joystick, mobile buttons → SimInput
 src/audio/Synth       Web Audio synthesizer (sfx, mix bus)
 src/audio/Music       procedural step-sequencer soundtrack
 src/ui/TitleScreen    animated title scene behind the main menu (2D canvas), arrow-key menu navigation
-src/ui/Cutscene       origin-story cutscene: 8 timed shots, captions, sound cues, next/skip
+src/ui/Cutscene       origin-story cutscene: 10 timed shots, captions, sound cues, score tension, next/skip
 src/ui/scenery        shared 2D-canvas painting helpers (sky, base, searchlights, Omega) for title and cutscene
-src/ui/pixels         rasterizes PixelArt to DOM canvases (icons, title, cutscene), cached
+src/ui/pixels         bakes figures to DOM canvases at any scale (icons, title, cutscene, cut-in), cached
 src/ui/storage        best score and settings (sfx, music, storySeen) in localStorage
 src/ui/               DOM HUD/overlays, HUD icons, best-score storage
-tests/                vitest (sim)
+tests/                vitest (sim, figures)
 tools/                balance.ts (headless bot runs), playtest.ts (headless Chromium screenshots)
 ```
 
@@ -90,7 +90,7 @@ Arrays are compacted in place with `compact(arr, keep)`. Soft caps: bullets ≤ 
 | `ENEMY_BASE`, `UNLOCK`, `THREATS`, `BULLET` | `src/sim/data/enemies.ts` |
 | `BOSSES`, `FIRST_BOSS_AT`, `BOSS_INTERVAL` | `src/sim/data/bosses.ts` |
 | `UPGRADES` (each with `desc(level)` and `apply(state)`) | `src/sim/data/upgrades.ts` |
-| Sprites and boss palettes | `src/render/art.ts` |
+| Figures (Omega, enemies, `BOSS_FIG`) and icons | `src/render/figures.ts`, `src/render/iconArt.ts` |
 
 ## Enemies and bosses
 
@@ -121,13 +121,18 @@ All damage to the player goes through `damagePlayer(sim, amount, continuous)`.
 ## Rendering (`src/render/WorldView.ts`)
 
 - Internal resolution 400×225, `pixelArt: true`, `Scale.FIT` inside `#stage`.
-- All textures are generated at boot by `buildTextures()` from code: sprite grids, white flash silhouettes, radial bullet textures (lazily per color/radius), ground, glow, vignette.
+- All textures are generated at boot by `buildTextures()`: one atlas per figure (`TEX.player`, `TEX.enemy(type)`, `TEX.boss(id)`…), shaped bullets per color/radius (lazy), ground, veins, lights, fog, sigil, vignette.
 - **Two cameras, two layers.** `world` layer (ground, hazards, enemies, bullets, beam, particles, falling stars) is drawn by the main camera; `hero` layer (clones, Ômega, rings, floating texts, joystick, crosshair, vignette, hurt tint) by a second camera. During time stop only the world camera gets a desaturating ColorMatrix filter, so Ômega keeps his color. The erase flash applies `negative()` to both.
 - Ordering inside a layer uses `setDepth` with the constants in `D`.
-- Sprite art may declare `glow` (emissive characters), `alt` (second frame) or `frames` (a full strip; Omega has `PLAYER_IDLE` breathing frames then `PLAYER_CAST` casting frames, chosen in `drawHero` from time and `P.beaming`, flipped toward the aim). `textures.ts` builds, per frame, the sprite, its white flash silhouette and an additive halo (`TEX.glow2`, padded by `GLOW_PAD`). `drawEnemies` picks the frame from `e.t` and `ANIM[type]`, flips humanoids toward Omega and draws the halo over the sprite in a pooled ADD layer.
+- Figures (`figures.ts`) are functions `pose → Rig`; `rig.ts` rasterizes them with a fixed light, short ramps, an outline and an emissive mask. Both are pure TypeScript and tested in Node. Each atlas holds, per frame `n`, the sprite (`n`), its white silhouette (`flashOf(n)`) and its additive halo (`glowOf(n)`). `heroFrame` picks Omega's clip; `act()` infers enemy shots from cooldown jumps, so the sim knows nothing about animation.
+- Both cameras carry a bloom filter. `punch(k)` is a short camera zoom called by `GameScene`.
 - World layer order: ground → decals → `dark` (Omega-centered radial darkness, so only the floor dims) → hazards → shadows → enemies → glows → … Dust motes are view-only state in `WorldView` and freeze during time stop.
 - Sprites, bullets, shots, ghosts, clones and texts use grow-only pools that hide unused objects each frame. Lines, circles and particles are redrawn each frame in a few `Graphics` objects (normal and additive).
 - Screen shake jitters both camera scrolls by an integer offset; the vignette and hurt tint have `scrollFactor(0)`.
+
+## Time dilation
+
+`GameScene.bend(sec, k)` scales the real time fed to the accumulator (0 = hit-stop, 0.3 = slow motion). The sim still runs whole `STEP`s, so determinism is untouched.
 
 ## Input (`src/input/Controls.ts`)
 
@@ -141,17 +146,17 @@ Phaser's sound manager is disabled (`audio.noAudio`). `Synth` owns one AudioCont
 
 `sim.sfx(key, x?)` may pass the arena x of the event; `GameScene` forwards it and `Synth` maps it to a StereoPanner (±0.7). The x is carried in the event only, so it never touches determinism.
 
-`Music` (`src/audio/Music.ts`) is a look-ahead step sequencer (setInterval 25 ms, 140 ms horizon, 132 BPM, 64-step loop of Am · F · G · Em). `GameScene.update` calls `synth.setMood({ playing, level, boss, danger, frozen, over })` every frame; `Music` only re-mixes when the mood changes. Layers are chosen per step from the mood; danger and time stop drive a lowpass on the music bus. If a background tab falls behind, the scheduler skips ahead instead of firing late notes.
+`Music` (`src/audio/Music.ts`) is a look-ahead step sequencer (setInterval 25 ms, 160 ms horizon) that plays `Song` data: bpm, scale, 8-bar progression, lead and drum patterns. `MAIN` covers the title and the run, `BOSS_SONGS[id]` the heroes. `GameScene` calls `synth.setMood({ playing, level, boss, bossId, danger, frozen, over, story })` every frame; `story` is `Cutscene.tension` (or -1) and drives the cutscene score. `duck(sec)` lowers the music under big sounds. `schedule(until)` is public so the soundtrack can be rendered in an `OfflineAudioContext`. If a background tab falls behind, the scheduler skips ahead instead of firing late notes.
 
 ## Title screen and cutscene
 
-Both are DOM overlays (`#menu.title`, `#cutOv`) holding their own 400×225 `<canvas>`, painted with the 2D API and scaled with `image-rendering: pixelated`; they never touch Phaser or the sim. Sprites come from `ui/pixels.ts` (`sprite('omega', n)`, enemy types, `'boss0'..'boss3'`, `'human'`), rasterized once from `render/art.ts`. Each runs its own `requestAnimationFrame` loop only while visible (`TitleScreen.start/stop`, `Cutscene.play/end`); time steps are clamped to ≥ 0 because the first rAF timestamp can precede `performance.now()`.
+Both are DOM overlays (`#menu.title`, `#cutOv`) holding their own 400×225 `<canvas>`, painted with the 2D API and scaled with `image-rendering: pixelated`; they never touch Phaser or the sim. Sprites come from `ui/pixels.ts` (`sprite(name, clip, t, scale, at?)` for `omega`, enemy types, `boss0`..`boss3`, `human`), baked once per frame and scale. Each runs its own `requestAnimationFrame` loop only while visible (`TitleScreen.start/stop`, `Cutscene.play/end`); time steps are clamped to ≥ 0 because the first rAF timestamp can precede `performance.now()`.
 
-Flow in `GameScene`: title → "Jogar" → cutscene if `settings.storySeen` is false (then a run) or straight to a run; "História" plays the cutscene and returns to the title; "Menu" on pause/game over calls `toTitle()` (fresh `Sim`, title loop restarted). `Cutscene` takes a `sfx` callback (wired to `Synth.play`, which accepts the sim's `SfxKey`s plus cutscene-only keys `alarm`, `rumble`, `reform`, `sting`). Shots are data: `{ dur, cap, cues, draw(ctx, t, dur) }`; `seek(t)` is public for playtests (`__singularidade.cut.seek(27.5)`). `.ov` has `z-index: 5`, above HUD children that set their own z-index.
+Flow in `GameScene`: title → "Jogar" → cutscene if `settings.storySeen` is false (then a run) or straight to a run; "História" plays the cutscene and returns to the title; "Menu" on pause/game over calls `toTitle()` (fresh `Sim`, title loop restarted). `Cutscene` takes a `sfx` callback (wired to `Synth.play`, which accepts the sim's `SfxKey`s plus cutscene-only keys: `alarm`, `rumble`, `reform`, `sting`, `charge`, `awake`, `jet`, `saucer`). Shots are data: `{ dur, cap, cues, draw(ctx, t, dur) }`; `seekShot(id, t)` is public for playtests (`__singularidade.cut.seekShot('olhos', 2)`). `.ov` has `z-index: 5`, above HUD children that set their own z-index.
 
 ## HUD (`src/ui/Hud.ts`)
 
-DOM over the canvas, scaled through the CSS variable `--u` (CSS pixels per game unit). Layout follows Vampire Survivors / 20 Minutes Till Dawn / Soul Knight: segmented XP strip on top; `.plate` framed panels (pixel border via stacked box-shadows, gold corner brackets via `::before` gradients) for the status block (Omega portrait, segmented HP bar with a delayed `.lag` trail), the clock (threat chip + tier pips) and the tallies; inventory (rebuilt only when `s.lv` changes) top-left; boss bar with portrait and lag trail; skill bar bottom-center with a conic cooldown driven by `--cd`, seconds left, and a `ready` flash on the frame a power comes back. One-shot CSS animations are restarted with `Hud.flash(el, cls)`. `#lowHp` opacity follows `--low`. Banners take a kind (`threat`, `boss`): `GameScene` marks the banner that follows a `threat` event, and `showBoss` restyles the boss banner. Icons are 8×8 `ICON_ART` in `src/render/art.ts`, rasterized to data URLs by `src/ui/icons.ts`. The small life bar under Ômega is drawn in the canvas by `WorldView.drawHero`.
+DOM over the canvas, scaled through the CSS variable `--u` (CSS pixels per game unit). Layout follows Vampire Survivors / 20 Minutes Till Dawn / Soul Knight: segmented XP strip on top; `.plate` framed panels (pixel border via stacked box-shadows, gold corner brackets via `::before` gradients) for the status block (Omega portrait, segmented HP bar with a delayed `.lag` trail), the clock (threat chip + tier pips) and the tallies; inventory (rebuilt only when `s.lv` changes) top-left; boss bar with portrait and lag trail; skill bar bottom-center with a conic cooldown driven by `--cd`, seconds left, and a `ready` flash on the frame a power comes back. One-shot CSS animations are restarted with `Hud.flash(el, cls)`. `#lowHp` opacity follows `--low`. `GameScene` marks the banner that follows a `threat` event; `showBoss` replaces the boss banner with the `#cutin` portrait and adds `.bossing` to `#hud` (compact clock). `syncOverlap` adds `.ghost` to plates with Omega or a hero underneath; `syncCombo` runs the cosmetic kill streak. Icons are 16×16 rigs in `src/render/iconArt.ts`, rasterized to data URLs by `src/ui/icons.ts`. The small life bar under Ômega is drawn in the canvas by `WorldView.drawHero`.
 
 **Orientation and touch scale** (`src/ui/orientation.ts`): landscape only. On a touch device in portrait, CSS shows `#rotate` and hides `#wrap`, and `GameScene` pauses the run on the `portraitTouch` media query change. Starting a run on a touch device requests fullscreen + `screen.orientation.lock('landscape')` (Android; fails silently elsewhere). `fit()` sets `--u0`; `#stage` derives `--u` from it, ×1.5 for the HUD once `Hud.setTouch()` adds `.touch` (×1 for overlays, ×1.25 for the evolution screen, whose cards go side by side). On resize, `main.ts` calls `scale.getParentBounds()` before `scale.refresh()`, since refresh reuses the cached parent size.
 

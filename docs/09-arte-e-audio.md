@@ -53,39 +53,43 @@ Placas com borda de pixel em 3 degraus e cantoneiras douradas (`.plate`), no mol
 - **Contadores (direita):** abates e pontos; o número de abates dá um pulo quando muda.
 - **Barra de poderes:** recarga circular com os segundos restantes no centro e um clarão quando o poder volta.
 - **Vida baixa:** vinheta vermelha pulsando nas bordas, mais forte quanto menos vida (abaixo de 35%).
-- **Avisos:** título entra com um "pop"; nova ameaça vira etiqueta brasa; chegada de chefe ganha faixas de alerta animadas e o rótulo "Alerta · super-herói".
+- **Avisos:** título entra com um "pop"; nova ameaça vira etiqueta brasa.
+- **Entrada de herói (cut-in):** por 1,7 s uma faixa inclinada na cor do herói atravessa a arena com o retrato grande, o nome e o epíteto, enquanto o jogo roda a 30% da velocidade.
+- **Durante o chefe:** o relógio encolhe para uma linha e a barra do herói ocupa o centro do topo.
+- **Sequência (canto direito):** aparece a partir de 5 abates com menos de 2,2 s entre eles; muda de cor em 25, 50 e 100. É só visual, não altera a pontuação.
+- **Transparência:** qualquer placa fica quase transparente quando Ômega ou o herói passa por baixo dela.
 - **Cartas de evolução:** entram em sequência; poder novo tem borda brasa e fita "NOVO", último nível tem borda dourada.
-- **Menu:** desfile com todos os inimigos e os quatro heróis balançando.
+- **Fim de jogo:** além do placar, mostra os **raspões** (projéteis que passaram a menos de 9 px sem acertar).
 
 ### Ícones
 
-Ícones 8 × 8 em `ICON_ART` (`src/render/art.ts`), um por evolução (raio, apagar, teleporte, ampulheta, clones, estrela cadente, escudo, rajadas, aura, coração dourado, cruz verde) mais coração vermelho (vida), caveira (abates) e estrela (pontos). Viram imagens no DOM via `src/ui/icons.ts`, ampliadas sem suavização. O mesmo módulo recorta retratos dos sprites do jogo: `omega`, `boss0`…`boss3` e `spr:<inimigo>`.
+Ícones 16 × 16 em `src/render/iconArt.ts`, um por evolução (raio, apagar, teleporte, ampulheta, clones, estrela cadente, escudo, rajadas, aura, coração dourado, cruz verde) mais coração vermelho (vida), caveira (abates) e estrela (pontos). Viram imagens no DOM via `src/ui/icons.ts`, ampliadas sem suavização. O mesmo módulo recorta retratos das figuras do jogo: `omega` e `boss0`…`boss3`.
 
 ## Sprites
 
-| Sprite | Tamanho | Descrição |
+Os personagens não são mais grades de texto: são **figuras posadas** (`src/render/figures.ts`) feitas de cápsulas, elipses, placas e pixels soltos, transformadas em pixel art por um rasterizador próprio (`src/render/rig.ts`). Ele aplica luz fixa vinda do alto à esquerda, rampas curtas de cor por material, contorno escuro no tom do personagem e uma máscara dos pixels emissivos. Como a figura é geometria, a mesma pose serve à arena (1×), ao título, à cutscene e ao cut-in (3× ou mais, com detalhes extras).
+
+| Figura | Caixa | Animações |
 |---|---|---|
-| Ômega | 12 × 16 | Ser azul luminoso e sereno, careca, olhos brancos sem pupila, marca Ω dourada na testa, flutuando com os pés apontados. Dois elétrons orbitam numa elipse inclinada, passando na frente e atrás do corpo. 12 quadros de respiração (braços ao lado → abrindo → palmas abertas → de volta, 8 quadros/s) e 4 de conjurar (braço estendido, 12 quadros/s) enquanto o Raio Cósmico está ativo; vira para o lado da mira. Halo emissivo nos olhos, marca, mãos e elétrons |
-| Pesquisador | 8 × 12 | Jaleco, óculos e cabelo escuro; 2 quadros de passo. Só aparece na cutscene |
-| Soldado | 10 × 11 | Capacete oliva com visor laranja luminoso, fuzil, cinto; 2 quadros de passo |
-| Agente | 9 × 11 | Terno preto, óculos escuros com reflexo branco, gravata carmim luminosa e pistola; 2 quadros |
-| Maçom | 9 × 12 | Capuz pontudo violeta, rosto na sombra com olhos rosa luminosos, medalhão de latão; barra do manto balança |
-| Tanque | 16 × 11 | Blindagem oliva, escotilha, farol aceso e esteiras que rolam (2 quadros); canhão orientável à parte |
-| Caça | 16 × 9 | Asas em delta, cabine ciano e pós-combustor que tremula |
-| Disco alienígena | 14 × 8 | Cúpula de jade, olhos amarelos, luzes que alternam e feixe verde por baixo |
-| Míssil | 9 × 4 | Ponta vermelha luminosa e chama que tremula |
-| Égide | 16 × 16, em 2× | Gola alta, ombreiras, capa militar e escudo orientável |
-| Valquíria | 16 × 16, em 2× | Coroa alada, cabelo assimétrico e manto de tempestade |
-| Titã | 16 × 16, em 3× | Ombros largos, punhos grandes e fissuras incandescentes |
-| Sentinela | 16 × 16, em 2× | Antenas, visor fechado, placas angulares e botas propulsoras |
+| Ômega | 36 × 36 | Respirar (12 quadros), voar para a frente, para trás, para cima e para baixo (8 cada), raio em 7 direções × 3, apagar 7, teleporte 5, ferido 2, ascensão 8, morte 8. Dois elétrons orbitam na frente e atrás do corpo |
+| Pesquisador | 26 × 26 | Andar 8, parado, bater na porta 4. Só na cutscene |
+| Soldado | 26 × 24 | Andar 8, atirar 3 (clarão no cano) |
+| Agente | 26 × 28 | Andar 8, atirar 3 |
+| Maçom | 26 × 28 | Flutuar 8, conjurar 5 |
+| Tanque | 28 × 24 | Esteiras 4; torre à parte em 24 direções, com recuo |
+| Caça | 36 × 24 | 8 (pós-combustor) |
+| Disco alienígena | 30 × 22 | 12 (luzes girando) |
+| Míssil | 24 × 24 | 24 direções × 2 |
+| Égide, Valquíria, Sentinela | 64 × 60 | Parado, ataque e especial; o escudo da Égide aponta para Ômega |
+| Titã | 80 × 72 | Parado, ataque e especial |
 
-Sprites definidos em código, com grupos de pixels sólidos, contornos escuros coloridos e rampas curtas de sombra, meio-tom e luz. A direção combina o contraste gótico de Vampire Survivors com a economia de cores de 20 Minutes Till Dawn, mantendo o cenário militar e os personagens originais. Chefes usam grades próprias em `BOSS_ROWS`, com paletas por material em `BOSS_PALETTES`.
-
-Cada sprite tem uma versão de silhueta branca que pisca por 60 ms ao levar dano.
-
-- **Pixels emissivos:** o campo `glow` de cada sprite lista os caracteres que brilham (olhos, visores, motores, faróis). Eles viram uma textura de halo aditiva que pulsa sobre o sprite, para os inimigos se destacarem no escuro.
-- **Animação:** o campo `alt` é um segundo quadro (pernas, esteiras, chama, luzes); `frames` é uma tira completa (usada por Ômega: `PLAYER_IDLE` quadros de respiração seguidos de `PLAYER_CAST` de conjurar). Humanoides viram para o lado de Ômega. Clones usam os quadros de respiração fora de fase.
-- **Sombras:** elipses escuras sob todos os personagens; quem voa (caça, disco, míssil) tem sombra menor e mais afastada, e a sombra de Ômega encolhe quando ele sobe.
+- **Pixels emissivos:** olhos, visores, motores e núcleos viram um halo aditivo que pulsa sobre o sprite.
+- **Dano:** inimigos piscam em silhueta branca por 60 ms; heróis apenas clareiam, para continuarem visíveis sob o raio contínuo.
+- **Morte:** a silhueta estoura; quem é apagado sobe em fatias finas.
+- **Projéteis:** cada facção tem forma e cor próprias, sempre com contorno escuro e núcleo claro.
+- **Hitbox:** um ponto no peito de Ômega aparece quando há projéteis por perto.
+- **Sombras:** elipses escuras sob todos; quem voa tem sombra menor e mais afastada.
+- As caixas são maiores que as colisões, que não mudaram.
 
 ## Tela de título
 
@@ -93,18 +97,20 @@ Cena pintada em pixel art na mesma resolução do jogo (400 × 225, `src/ui/Titl
 
 ## Cutscene da história
 
-`src/ui/Cutscene.ts`, desenhada em canvas 400 × 225 com faixas pretas de cinema, legenda em máquina de escrever (42 caracteres/s) e fade entre cenas:
+`src/ui/Cutscene.ts`, desenhada em canvas 400 × 225 com faixas pretas de cinema, legenda em máquina de escrever e fade entre cenas (cerca de 59 s):
 
-| # | Duração | Cena | Legenda |
-|---|---|---|---|
-| 1 | 5,5 s | Exterior da base à noite, câmera deslizando, holofotes e placa "ZONA DE TESTE 7" | Zona de Teste 7. 03:14 da manhã. |
-| 2 | 6 s | Laboratório: o pesquisador anda até a câmara do reator e a porta desce | Um teste de rotina. Você entrou na câmara do reator para um último ajuste. |
-| 3 | 6 s | Alarme vermelho, tela tremendo, núcleo crescendo, "FALHA" no monitor, faíscas, o pesquisador batendo na porta | Então o reator falhou. E a porta trancou com você lá dentro. |
-| 4 | 5 s | Clarão branco; o corpo se desfaz em partículas | Por um instante, você deixou de existir. |
-| 5 | 7 s | Vazio estrelado: as partículas convergem, anéis de órbita aceleram e Ômega surge com um anel de choque | E então você voltou. Não como humano, mas como ÔMEGA. |
-| 6 | 6,5 s | Campo de batalha: fileiras de soldados, tanques, agentes e maçons avançam, caças cruzam o céu, o disco desce com o feixe; Ômega espera à direita | Agora o exército, a força aérea, o serviço secreto, as sociedades secretas e os alienígenas querem te parar. |
-| 7 | 5,5 s | Os quatro heróis chegam um a um sob holofotes da cor de cada um | E os maiores heróis do mundo também. |
-| 8 | 5 s | Ômega sobre a base arruinada, logo do jogo | Sobreviva o máximo que puder. |
+| # | Id | Duração | Cena | Legenda |
+|---|---|---|---|---|
+| 1 | `base` | 5,5 s | A base à noite, holofotes e patrulhas | Zona de Teste 7. 03:14 da manhã. |
+| 2 | `camara` | 6 s | O pesquisador anda até a câmara do reator | Um teste de rotina. Você entrou na câmara do reator para um último ajuste. |
+| 3 | `falha` | 6 s | Alarme, raios, "FALHA" no monitor; ele bate na porta | Então o reator falhou. E a porta trancou com você lá dentro. |
+| 4 | `desfeito` | 5,5 s | Clarão; o corpo se desfaz pixel a pixel | Por um instante, você deixou de existir. |
+| 5 | `reforma` | 6,5 s | As partículas voltam e formam Ômega | Átomo por átomo, você aprendeu a existir de novo. |
+| 6 | `olhos` | 4,5 s | Close: os olhos se acendem | Quando abriu os olhos, já não era humano. |
+| 7 | `medo` | 7 s | Soldados atiram; as balas param no ar | Atiraram. Nada chegou até você. Deram um nome ao medo: ÔMEGA. |
+| 8 | `exercitos` | 6,5 s | Exército, agentes, maçons, caças e o disco avançam | Agora exércitos, agentes, sociedades secretas e até alienígenas querem te parar. |
+| 9 | `herois` | 6,5 s | Quatro painéis diagonais, um por herói | E os maiores heróis do mundo também. |
+| 10 | `titulo` | 5 s | Ômega sobre a base e o logo | Sobreviva o máximo que puder. |
 
 ## Efeitos
 
@@ -120,6 +126,11 @@ Cena pintada em pixel art na mesma resolução do jogo (400 × 225, `src/ui/Titl
 | Mundo cinza azulado | Parar o Tempo |
 | Linha piscante e relâmpago serrilhado | Valquíria Volt |
 | Anel laranja expandindo | Titã Carmesim |
+| Bloom (brilho que vaza dos pontos claros) | Sempre |
+| Congelamento curto (hit-stop) | Apagar (0,07 s) e dano em Ômega (0,035 s) |
+| Câmera lenta | Entrada de herói (1,5 s a 30%), herói derrotado (1,1 s a 35%) e morte de Ômega (1,1 s a 40%) |
+| Zoom rápido da câmera | Apagar, teleporte, herói derrotado e morte |
+| Círculo rúnico atrás do herói e cor do ar | Luta contra chefe |
 | Vinheta escura nas bordas | Sempre |
 | Luz de lanterna sobre o chão | Sempre, centrada em Ômega |
 | Marcas de queimado com brasas que esfriam (7 s; 20 s para heróis) | Mortes normais (apagados não deixam rastro) |
@@ -142,18 +153,18 @@ Todos os sons são sintetizados em tempo real, sem arquivos (`src/audio/Synth.ts
 
 | Som | Construção |
 |---|---|
-| Rajada | Quadrada curtíssima 1500 → 720 Hz, bem baixa |
+| Rajada | Quadrada 1700 → 620 Hz + triângulo, bem baixas |
 | Acerto em inimigo | Triângulo de 35 ms 1100 → 420 Hz |
-| Morte de inimigo pequeno | Ruído passa-faixa + baque triangular 320 → 55 Hz |
-| Explosão (inimigo grande, Titã) | Ruído passa-baixa + sub senoidal 95 → 30 Hz |
-| Explosão grande (chefe) | Ruído com filtro varrendo 2200 → 180 Hz + serra + sub, com reverb |
+| Morte de inimigo pequeno | Ruído varrendo para baixo + baque triangular + estalo agudo |
+| Explosão (inimigo grande, Titã) | Estalo + ruído varrendo 1400 → 140 Hz + sub + detritos caindo |
+| Explosão grande (chefe) | Como a anterior, mais longa, com reverb; abaixa a música por 1,6 s |
 | Raio Cósmico | Zumbido contínuo (serras 82 e 124 Hz + quadrada 164 Hz) num filtro ressonante com LFO de 7 Hz |
-| Apagar | Serra caindo 1800 → 50 Hz + ruído agudo + sub + "vidro" de 2,6 kHz no reverb |
+| Apagar | Serra caindo 1800 → 45 Hz + ruído + sub + sinos FM no reverb; abaixa a música |
 | Inimigo apagado | Brilho senoidal curto 2,4 → 3,6 kHz |
 | Teleporte | Triângulo 260 → 1500 Hz + faísca aguda + sopro de ruído |
-| Dano em Ômega | Quadrada 240 → 55 Hz + ruído passa-faixa |
-| Escudo de Fase | Sino senoidal (1,6 e 2,4 kHz) |
-| Ascensão | Arpejo de 3 notas |
+| Dano em Ômega | Quadrada 260 → 48 Hz + sub + ruído passa-faixa |
+| Escudo de Fase | Sino FM (1175 e 1760 Hz) |
+| Ascensão | Arpejo de 4 notas + brilho de ruído subindo |
 | Evolução oferecida | Brilho de 4 senos no reverb |
 | Evolução escolhida | Fanfarra de 4 notas (quadrada + triângulo) |
 | Chegada de chefe | Sirene + metais graves desafinados + sub |
@@ -164,26 +175,33 @@ Todos os sons são sintetizados em tempo real, sem arquivos (`src/audio/Synth.ts
 | Chuva de Estrelas | Impacto com sino 1760 → 880 Hz |
 | Fim de jogo | Ruído varrendo para baixo + duas serras caindo + sub |
 | Início | Subida filtrada + arpejo |
-| Interface | Clique curto ao passar sobre cartas e botões |
+| Interface | Clique curto ao passar sobre cartas e botões; duas notas ao apertar |
 | Alarme (cutscene) | Quatro buzinas quadradas alternando 660/520 Hz |
 | Estrondo (cutscene) | Ruído grave longo + sub de 48 Hz |
 | Reconstrução (cutscene) | Subida senoidal 110 → 880 Hz com ataque lento + arpejo agudo |
+| Raspão | Senoide que sobe uma escala pentatônica a cada raspão seguido |
+| Disparos inimigos | Fuzil, canhão, sino FM (maçons) e rajada de herói, sempre baixos |
 | Entrada de herói (cutscene) | Serras desafinadas + sub + ruído |
+| Carga, despertar, caças e disco (cutscene) | Subida filtrada; sub com sinos FM; ruído passando; senoides alternadas |
 
 ### Trilha procedural
 
-Sequenciador a 132 BPM em lá menor (Am · F · G · Em), agendado com antecedência para não atrasar quando o jogo engasga. As camadas seguem a partida:
+Sequenciador de músicas escritas como dados (`src/audio/Music.ts`): andamento, escala, 8 acordes, melodia e padrões de bateria. O bumbo abaixa levemente o resto da mixagem (sidechain) e cada frase de 8 compassos termina numa virada com prato.
 
-| Situação | Camadas |
+| Situação | Música |
 |---|---|
-| Título, cutscene e pausa | Só o pad (acordes de serras desafinadas), mais baixo |
-| Ameaça 0 (até 20 s) | Pad + chimbal no contratempo |
-| Ameaça 1 (20–60 s) | + bumbo e baixo |
-| Ameaça 2 (60–135 s) | + chimbal em semicolcheias e arpejo com eco |
-| Ameaça 3 (135 s+) | + caixa |
-| Chefe | Caixa, viradas de bumbo, baixo quadrado, arpejo serrilhado uma oitava acima, pad mais aberto |
-| Vida abaixo de 15% | Batimento cardíaco e mixagem abafada (passa-baixa 1,4 kHz) |
-| Tempo parado | Mixagem bem abafada (500 Hz) |
+| Título e pausa | Tema principal em sinos FM, na metade da velocidade, sobre pad |
+| Cutscene | Trilha própria guiada pela tensão da cena: drone e notas soltas, depois pulso, tambores e melodia |
+| Ameaça 0 (até 20 s) | Pad, chimbal e arpejo esparso (136 BPM, lá menor) |
+| Ameaça 1 (20–60 s) | + bumbo e baixo; a melodia aparece nos compassos 9 a 16 |
+| Ameaça 2 (60–135 s) | + caixa, chimbal em semicolcheias e arpejo com eco |
+| Ameaça 3 (135 s+) | + melodia dobrada uma oitava acima |
+| Capitão Égide | Marcha militar, 146 BPM |
+| Valquíria Volt | Rápida e elétrica, 164 BPM |
+| Titã Carmesim | Pesada, meio tempo, 124 BPM em modo frígio |
+| Sentinela Estelar | Sincopada e mecânica, 150 BPM em modo dórico |
+| Vida abaixo de 15% | Batimento cardíaco e mixagem abafada |
+| Tempo parado | Mixagem bem abafada (420 Hz) |
 | Fim de jogo | A música some em ~1 s |
 
 A tecla M desliga efeitos e música juntos; no menu, **Efeitos** e **Música** ligam e desligam cada um (salvo no navegador). O áudio acorda no primeiro clique, toque ou tecla na tela de título.

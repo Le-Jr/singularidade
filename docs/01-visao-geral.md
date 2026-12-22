@@ -12,7 +12,7 @@
 
 Zona de Teste 7, 03:14 da manhã. Um reator experimental falha com um pesquisador dentro. O corpo dele se desfaz e se reconstrói como **Ômega**, uma consciência que percebe a matéria em todas as escalas e a manipula à vontade.
 
-A história é contada numa cutscene animada antes da primeira partida (e pelo botão **História** do menu): a base à noite, o pesquisador entrando na câmara, a falha e a porta trancada, o clarão que o desfaz em partículas, Ômega se reconstruindo e todos que agora querem pará-lo.
+A história é contada numa cutscene animada antes da primeira partida (e pelo botão **História** do menu): a base à noite, o pesquisador entrando na câmara, a falha e a porta trancada, o corpo que se desfaz, Ômega se refazendo átomo por átomo, os primeiros tiros que param no ar e todos que agora querem pará-lo.
 
 O governo reage com tudo o que tem. Primeiro o exército, depois blindados, a força aérea, o serviço secreto e mísseis guiados. Quando nada disso funciona, entram em cena forças que ninguém sabia que existiam: sociedades secretas, alienígenas observando a Terra e, por fim, os maiores super-heróis do mundo.
 
@@ -55,11 +55,11 @@ O banner "Nova ameaça" anuncia cada mudança. O nome atual aparece na etiqueta 
 ## Telas
 
 - **Tela de título:** cena animada (Ômega sobre o domo rachado, holofotes, soldados marchando) com o menu: Jogar, História, Controles (desktop ou celular, detectado automaticamente), Efeitos e Música (ligar/desligar, salvos no navegador) e o recorde.
-- **Cutscene da história:** cerca de 46 s em 8 cenas, com legendas; toca antes da primeira partida e pode ser pulada.
+- **Cutscene da história:** cerca de 59 s em 10 cenas, com legendas e trilha própria; toca antes da primeira partida e pode ser pulada.
 - **Jogo:** canvas com HUD sobreposto.
 - **Evolução:** pausa o jogo e mostra 3 cartas de upgrade.
 - **Pausa:** tecla P ou Esc, e automática quando a janela perde o foco. Botões Continuar e Menu.
-- **Fim de jogo:** tempo, abates, apagados, heróis derrotados, ascensão e pontos. Botões Renascer e Menu.
+- **Fim de jogo:** tempo, abates, apagados, heróis derrotados, raspões, ascensão e pontos. Botões Renascer e Menu.
 
 ## HUD
 

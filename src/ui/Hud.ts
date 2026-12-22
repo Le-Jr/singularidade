@@ -4,9 +4,15 @@ import { THREATS } from '../sim/data/enemies.ts';
 import { UPGRADES, type UpgradeId } from '../sim/data/upgrades.ts';
 import { xpToNext } from '../sim/state.ts';
 import type { GameState, UpgradeCard } from '../sim/types.ts';
+import { H, W } from '../sim/util.ts';
+import { BOSSES } from '../sim/data/bosses.ts';
 import { icon, iconUrl } from './icons.ts';
+import { sprite } from './pixels.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** Kill streak: seconds allowed between kills, and the count where it starts to show. */
+const COMBO_WINDOW = 2.2, COMBO_MIN = 5;
 
 export const fmtTime = (sec: number) => {
   const s = Math.floor(sec);
@@ -52,13 +58,14 @@ export class Hud {
   private bannerT = 0;
   private el = {
     hpBar: $('hpBar'), hpLag: $('hpLag'), hpTxt: $('hpTxt'), bossLag: $('bossLag'), bossIco: $<HTMLImageElement>('bossIco'),
-    lowHp: $('lowHp'), status: $('status'), pips: $('pips'), bKick: $('bKick'), tErase: $('tErase'), tTp: $('tTp'), tTime: $('tTime'), lvlTxt: $('lvlTxt'), xpBar: $('xpBar'),
+    lowHp: $('lowHp'), status: $('status'), pips: $('pips'), tErase: $('tErase'), tTp: $('tTp'), tTime: $('tTime'), lvlTxt: $('lvlTxt'), xpBar: $('xpBar'),
     time: $('time'), score: $('scoreTxt'), kills: $('killTxt'),
     bossBox: $('bossBox'), bossName: $('bossName'), bossBar: $('bossBar'),
     threat: $('threatTxt'),
     cdErase: $('cdErase'), pwErase: $('pwErase'), cdTp: $('cdTp'), pwTp: $('pwTp'), cdTime: $('cdTime'), pwTime: $('pwTime'),
     invPowers: $('invPowers'), invPassive: $('invPassive'), upInvPowers: $('upInvPowers'), upInvPassive: $('upInvPassive'),
     mErase: $('mErase'), mTp: $('mTp'), mTime: $('mTime'),
+    combo: $('combo'), comboN: $('comboN'), comboBar: $('comboBar'), cutin: $('cutin'), cutName: $('cutName'), cutSub: $('cutSub'),
     banner: $('banner'), bTitle: $('bTitle'), bSub: $('bSub'),
     menu: $('menu'), pause: $('pauseOv'), up: $('upOv'), upKick: $('upKick'), upList: $('upList'), over: $('overOv'),
     best: $('bestTxt'), best2: $('bestTxt2'),
@@ -70,6 +77,11 @@ export class Hud {
   private hurtT = 0;
   private bossHp = 1;
   private wait: Record<string, boolean> = {};
+  private combo = 0;
+  private comboT = 0;
+  private cutT = 0;
+  private hudRects: { el: HTMLElement; x: number; y: number; w: number; h: number }[] = [];
+  private rectT = 0;
 
   constructor() {
     for (const img of document.querySelectorAll<HTMLImageElement>('#stage img[data-icon]')) img.src = iconUrl(img.dataset.icon!);
@@ -121,11 +133,10 @@ export class Hud {
     $('ctlMob').hidden = false;
   }
 
-  showBanner(title: string, sub = '', dur = 2.4, kind: '' | 'threat' | 'boss' = '') {
+  showBanner(title: string, sub = '', dur = 2.4, kind: '' | 'threat' = '') {
     const b = this.el.banner;
-    b.classList.remove('boss', 'threat');
+    b.classList.remove('threat');
     if (kind) b.classList.add(kind);
-    this.el.bKick.textContent = kind === 'boss' ? 'Alerta · super-herói' : '';
     this.flash(b, 'pop');
     this.el.bTitle.textContent = title;
     this.el.bSub.textContent = sub;
@@ -133,14 +144,59 @@ export class Hud {
     this.bannerT = dur;
   }
 
+  /** Clears everything that belongs to the previous run. */
+  resetRun() {
+    this.combo = this.comboT = this.cutT = 0;
+    this.kills = -1;
+    this.el.combo.classList.remove('on');
+    this.el.cutin.classList.remove('on');
+  }
+
+  /** Kill streak: grows while kills keep coming. Pure feedback, it does not change the score. */
+  private syncCombo(gain: number, dt: number) {
+    const c = this.el.combo;
+    if (gain > 0) {
+      this.combo += gain;
+      this.comboT = COMBO_WINDOW;
+      if (this.combo >= COMBO_MIN) {
+        this.el.comboN.textContent = String(this.combo);
+        c.dataset.tier = this.combo >= 100 ? '3' : this.combo >= 50 ? '2' : this.combo >= 25 ? '1' : '0';
+        c.classList.add('on');
+        this.flash(this.el.comboN, 'bump');
+      }
+    } else if (this.comboT > 0 && (this.comboT -= dt) <= 0) {
+      this.combo = 0;
+      c.classList.remove('on');
+    }
+    this.el.comboBar.style.transform = `scaleX(${Math.max(0, this.comboT / COMBO_WINDOW).toFixed(3)})`;
+  }
+
+  /** Plates turn translucent while Omega or a hero is underneath them. */
+  private syncOverlap(s: GameState, dt: number) {
+    if ((this.rectT -= dt) <= 0) {
+      // Layout reads are expensive: refresh the boxes twice a second
+      this.rectT = 0.5;
+      const st = $('stage').getBoundingClientRect();
+      this.hudRects = [this.el.status, $('inv'), $('clock'), $('stats'), $('powers'), this.el.bossBox].map(el => {
+        const r = el.getBoundingClientRect();
+        return { el, x: ((r.left - st.left) / st.width) * W, y: ((r.top - st.top) / st.height) * H, w: (r.width / st.width) * W, h: (r.height / st.height) * H };
+      });
+    }
+    for (const r of this.hudRects) {
+      const under = (x: number, y: number, m: number) => r.w > 0 && x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
+      r.el.classList.toggle('ghost', under(s.P.x, s.P.y, 12) || (!!s.boss && under(s.boss.x, s.boss.y, 16)));
+    }
+  }
+
   /** Advances UI timers. Only called while the game is running, so banners freeze on pause like the world. */
   tick(dt: number) {
     if (this.bannerT > 0 && (this.bannerT -= dt) <= 0) this.el.banner.classList.remove('on');
     this.bumpT -= dt;
     this.hurtT -= dt;
+    if (this.cutT > 0 && (this.cutT -= dt) <= 0) this.el.cutin.classList.remove('on');
   }
 
-  sync(s: GameState) {
+  sync(s: GameState, dt: number) {
     const P = s.P, el = this.el;
     const hpPct = (P.hp / P.max) * 100 + '%';
     el.hpBar.style.width = hpPct;
@@ -153,6 +209,8 @@ export class Hud {
     el.xpBar.style.width = Math.min(100, (s.xp / xpToNext(s.lvl)) * 100) + '%';
     el.time.textContent = fmtTime(s.t);
     el.score.textContent = fmtNum(s.score);
+    this.syncCombo(this.kills < 0 ? 0 : s.kills - this.kills, dt);
+    this.syncOverlap(s, dt);
     if (s.kills !== this.kills) {
       el.kills.textContent = String(s.kills);
       if (this.kills >= 0 && this.bumpT <= 0) { this.flash(el.kills.parentElement!, 'bump'); this.bumpT = 0.12; }
@@ -193,13 +251,25 @@ export class Hud {
     this.el.bossIco.src = iconUrl('boss' + id);
     this.el.bossBar.style.width = this.el.bossLag.style.width = '100%';
     this.bossHp = 1;
-    // The boss banner arrives just before this event: restyle it as an alert
-    const b = this.el.banner;
-    b.classList.add('boss');
-    this.el.bKick.textContent = 'Alerta · super-herói';
+    $('hud').classList.add('bossing');
+    this.rectT = 0;
+    // The boss banner arrives just before this event: the cut-in takes over its text
+    this.el.banner.classList.remove('on');
+    this.bannerT = 0;
+    this.el.cutName.textContent = name;
+    this.el.cutSub.textContent = this.el.bSub.textContent;
+    const art = $<HTMLCanvasElement>('cutArtB'), def = BOSSES[id], scale = id === 2 ? 4 : 6, img = sprite('boss' + id, 'attack', 0, scale, id === 2 ? 1 : 2);
+    art.width = 260; art.height = 130;
+    const c = art.getContext('2d')!;
+    c.drawImage(img, Math.round(130 - img.width / 2), Math.round(id === 2 ? 78 - img.height * 0.4 : 82 - img.height * 0.36));
+    this.el.cutin.style.setProperty('--boss', '#' + def.glow.toString(16).padStart(6, '0'));
+    this.flash(this.el.cutin, 'on');
+    this.cutT = 1.7;
   }
-  hideBoss() { this.el.bossBox.hidden = true; }
-
+  hideBoss() {
+    this.el.bossBox.hidden = true;
+    $('hud').classList.remove('bossing');
+  }
 
   openUpgrade(reason: string, cards: UpgradeCard[], lv: GameState['lv'], onPick: (i: number) => void) {
     this.el.upKick.textContent = reason;
@@ -255,6 +325,7 @@ export class Hud {
     $('oTime').textContent = fmtTime(s.t);
     $('oKills').textContent = String(s.kills);
     $('oErased').textContent = String(s.erased);
+    $('oGraze').textContent = String(s.grazes);
     $('oHeroes').textContent = String(s.heroes);
     $('oLvl').textContent = String(s.lvl);
     $('oScore').textContent = fmtNum(s.score);

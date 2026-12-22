@@ -8,17 +8,20 @@ import type { SfxKey } from '../sim/types.ts';
 import { W } from '../sim/util.ts';
 import { Music, type MusicMood } from './Music.ts';
 
-/** Sim sounds plus the ones only the story cutscene uses. */
-export type SoundKey = SfxKey | 'alarm' | 'rumble' | 'reform' | 'sting';
+/** Sim sounds plus the ones only the UI and the story cutscene use. */
+export type SoundKey = SfxKey | 'alarm' | 'rumble' | 'reform' | 'sting' | 'charge' | 'awake' | 'jet' | 'saucer' | 'click';
 
 /** Minimum gap (s) between two plays of the same sound, so mass kills don't saturate. */
 const GAP: Partial<Record<SoundKey, number>> = {
   shot: 0.08, impact: 0.045, kill: 0.05, boom: 0.07, hit: 0.14, erasekill: 0.05, warn: 0.2, meteor: 0.08, ui: 0.04,
+  graze: 0.05, gun: 0.06, cannon: 0.1, chime: 0.12, volley: 0.08,
 };
 
 interface ToneOpt { delay?: number; pan?: number; attack?: number; send?: number; detune?: boolean }
 
 const rand = Math.random;
+/** Grazes in a row climb this pentatonic ladder. */
+const LADDER = [1319, 1568, 1760, 2093, 2349, 2637, 3136, 3520];
 
 export class Synth {
   /** M key: silences everything, on top of the menu settings. */
@@ -35,6 +38,7 @@ export class Synth {
   private music: Music | null = null;
   private last: Partial<Record<SoundKey, number>> = {};
   private beamOn = false;
+  private grazeN = 0;
 
   /** Must run inside a user gesture (browser autoplay rules). */
   init() {
@@ -128,43 +132,76 @@ export class Synth {
     const pan = x === undefined ? 0 : Math.max(-1, Math.min(1, (x / W) * 2 - 1)) * 0.7;
     const p = { pan };
     switch (k) {
-      case 'shot': this.tone(1500, 720, 0.04, 'square', 0.009, { ...p, detune: true }); break;
-      case 'impact': this.tone(1100, 420, 0.035, 'triangle', 0.02, { ...p, detune: true }); break;
+      case 'shot':
+        this.tone(1700, 620, 0.05, 'square', 0.008, { ...p, detune: true });
+        this.tone(850, 300, 0.06, 'triangle', 0.012, { ...p, detune: true });
+        break;
+      case 'impact':
+        this.tone(1100, 380, 0.035, 'triangle', 0.022, { ...p, detune: true });
+        this.noise(0.02, 0.03, 3500, { ...p, type: 'highpass' });
+        break;
       case 'kill':
-        this.noise(0.12, 0.13, 1600, { ...p, type: 'bandpass', q: 1.4 });
-        this.tone(320, 55, 0.11, 'triangle', 0.07, { ...p, detune: true });
+        this.noise(0.14, 0.16, 1500, { ...p, type: 'bandpass', q: 1.2, sweepTo: 400 });
+        this.tone(340, 48, 0.13, 'triangle', 0.09, { ...p, detune: true });
+        this.tone(1900, 500, 0.05, 'square', 0.012, { ...p, detune: true });
         break;
       case 'boom':
-        this.noise(0.35, 0.15, 900, p);
-        this.tone(95, 30, 0.32, 'sine', 0.14, p);
+        this.noise(0.05, 0.16, 4000, { ...p, type: 'highpass' });
+        this.noise(0.5, 0.24, 1400, { ...p, sweepTo: 140, send: 0.3 });
+        this.tone(130, 32, 0.4, 'sine', 0.2, { ...p, detune: true });
+        this.crackle(0.45, 0.05, p.pan);
         break;
       case 'big':
-        this.noise(1.3, 0.3, 2200, { ...p, sweepTo: 180, send: 0.5 });
-        this.tone(120, 30, 1.1, 'sawtooth', 0.08, { ...p, send: 0.3 });
-        this.tone(62, 24, 1.2, 'sine', 0.18, p);
+        this.music?.duck(1.6);
+        this.noise(0.08, 0.22, 5000, { ...p, type: 'highpass' });
+        this.noise(1.7, 0.34, 2600, { ...p, sweepTo: 110, send: 0.6 });
+        this.tone(120, 28, 1.2, 'sawtooth', 0.07, { ...p, send: 0.3 });
+        this.tone(70, 22, 1.5, 'sine', 0.26, p);
+        this.crackle(1.4, 0.07, p.pan);
         break;
       case 'erase':
-        this.tone(1800, 50, 0.7, 'sawtooth', 0.05, { ...p, send: 0.4 });
-        this.noise(0.5, 0.16, 3500, { ...p, type: 'highpass', send: 0.4 });
-        this.tone(70, 28, 0.6, 'sine', 0.16, p);
-        this.tone(2640, 2600, 0.5, 'sine', 0.025, { ...p, delay: 0.05, send: 0.8 });
+        // A breath in, then reality tears
+        this.music?.duck(0.9, 0.3);
+        this.tone(1800, 45, 0.8, 'sawtooth', 0.05, { ...p, send: 0.4 });
+        this.noise(0.6, 0.18, 5200, { ...p, type: 'bandpass', q: 1.5, sweepTo: 300, send: 0.5 });
+        this.tone(82, 24, 0.8, 'sine', 0.24, p);
+        this.fm(660, 1.41, 5, 1.2, 0.035, { ...p, send: 0.9 });
+        this.fm(990, 1.41, 4, 1, 0.02, { ...p, delay: 0.06, send: 0.9 });
         break;
-      case 'erasekill': this.tone(2400, 3600, 0.06, 'sine', 0.012, { ...p, detune: true, send: 0.6 }); break;
+      case 'erasekill': this.tone(2400, 3900, 0.07, 'sine', 0.014, { ...p, detune: true, send: 0.6 }); break;
       case 'tp':
-        this.tone(260, 1500, 0.14, 'triangle', 0.07, p);
-        this.tone(1500, 3000, 0.12, 'sine', 0.025, { ...p, delay: 0.06, send: 0.6 });
-        this.noise(0.12, 0.05, 6000, { ...p, type: 'highpass' });
+        this.tone(220, 1700, 0.13, 'triangle', 0.08, p);
+        this.tone(1700, 3400, 0.14, 'sine', 0.025, { ...p, delay: 0.06, send: 0.7 });
+        this.noise(0.18, 0.09, 900, { ...p, type: 'bandpass', q: 1.5, sweepTo: 7000, send: 0.3 });
+        this.tone(140, 45, 0.18, 'sine', 0.12, { ...p, delay: 0.08 });
         break;
       case 'hit':
-        this.tone(240, 55, 0.16, 'square', 0.06, p);
-        this.noise(0.1, 0.12, 700, { ...p, type: 'bandpass', q: 2 });
+        this.music?.duck(0.3, 0.5);
+        this.tone(260, 48, 0.2, 'square', 0.06, p);
+        this.tone(95, 40, 0.18, 'sine', 0.16, p);
+        this.noise(0.12, 0.16, 900, { ...p, type: 'bandpass', q: 1.5 });
         break;
       case 'shield':
-        this.tone(1568, 1560, 0.35, 'sine', 0.05, { ...p, send: 0.7 });
-        this.tone(2350, 2340, 0.25, 'sine', 0.03, { ...p, send: 0.7 });
+        this.fm(1175, 2.76, 3, 0.7, 0.05, { ...p, send: 0.8 });
+        this.fm(1760, 2.76, 2, 0.5, 0.03, { ...p, delay: 0.04, send: 0.8 });
         this.noise(0.08, 0.06, 5000, { ...p, type: 'highpass' });
         break;
-      case 'lvl': this.arp([659, 880, 1319], 0.06, 'triangle', 0.06); break;
+      case 'graze': {
+        // Consecutive near misses climb the ladder; it resets after a breather
+        this.grazeN = prev !== undefined && now - prev < 0.7 ? Math.min(LADDER.length - 1, this.grazeN + 1) : 0;
+        const f = LADDER[this.grazeN];
+        this.tone(f, f * 1.01, 0.09, 'sine', 0.028, { ...p, send: 0.5 });
+        this.noise(0.05, 0.03, 7000, { ...p, type: 'highpass' });
+        break;
+      }
+      case 'gun': this.noise(0.05, 0.035, 2600, { ...p, type: 'bandpass', q: 0.8 }); this.tone(420, 120, 0.05, 'square', 0.008, { ...p, detune: true }); break;
+      case 'cannon': this.noise(0.22, 0.11, 1100, { ...p, sweepTo: 160 }); this.tone(150, 42, 0.22, 'sine', 0.13, { ...p, detune: true }); break;
+      case 'chime': this.fm(311, 1.5, 3, 0.7, 0.03, { ...p, send: 0.7 }); this.fm(440, 1.5, 2, 0.5, 0.016, { ...p, delay: 0.03, send: 0.7 }); break;
+      case 'volley': this.tone(520, 180, 0.14, 'sawtooth', 0.022, { ...p, detune: true }); this.noise(0.1, 0.06, 2400, { ...p, type: 'bandpass', q: 1 }); break;
+      case 'lvl':
+        this.arp([659, 880, 1109, 1319], 0.055, 'triangle', 0.055);
+        this.noise(0.5, 0.05, 1200, { type: 'bandpass', q: 1, sweepTo: 8000, send: 0.5 });
+        break;
       case 'offer':
         for (const [i, f] of [1319, 1661, 1976, 2637].entries()) this.tone(f, f, 0.6, 'sine', 0.02, { delay: i * 0.04, attack: 0.05, send: 0.9 });
         break;
@@ -174,6 +211,8 @@ export class Synth {
         this.tone(1047, 1047, 0.5, 'triangle', 0.04, { delay: 0.28, send: 0.6 });
         break;
       case 'boss':
+        this.music?.duck(2, 0.2);
+        this.noise(1.2, 0.2, 300, { sweepTo: 2400, send: 0.4 });
         // Air-raid siren over a detuned brass stab
         this.siren();
         this.tone(110, 55, 1.4, 'sawtooth', 0.08, { attack: 0.08, send: 0.3 });
@@ -213,6 +252,7 @@ export class Synth {
         this.arp([440, 660, 880, 1320], 0.1, 'triangle', 0.045, 0.6);
         break;
       case 'ui': this.tone(1800, 1600, 0.025, 'square', 0.012); break;
+      case 'click': this.tone(880, 1320, 0.07, 'square', 0.022, { send: 0.3 }); this.tone(1320, 1760, 0.09, 'triangle', 0.03, { delay: 0.05, send: 0.4 }); break;
       case 'alarm':
         // Facility klaxon: four alternating square blasts
         for (let i = 0; i < 4; i++) this.tone(i % 2 ? 520 : 660, i % 2 ? 515 : 655, 0.28, 'square', 0.03, { delay: i * 0.3, attack: 0.01, send: 0.4 });
@@ -226,7 +266,25 @@ export class Synth {
         this.tone(165, 1320, 1.6, 'triangle', 0.03, { attack: 1.3, send: 0.7 });
         this.arp([880, 1109, 1319, 1760], 0.08, 'sine', 0.035, 0.5, 1.3);
         break;
+      case 'charge':
+        this.tone(70, 900, 1.5, 'sawtooth', 0.04, { attack: 1.2, send: 0.5 });
+        this.noise(1.5, 0.08, 400, { type: 'bandpass', q: 2, sweepTo: 7000, send: 0.4 });
+        break;
+      case 'awake':
+        this.tone(55, 54, 2.6, 'sine', 0.24, { attack: 0.01 });
+        this.fm(220, 1.41, 6, 2.6, 0.06, { send: 0.9 });
+        this.fm(554, 2, 3, 2, 0.03, { delay: 0.05, send: 0.9 });
+        this.noise(0.8, 0.1, 6000, { type: 'highpass', send: 0.8 });
+        break;
+      case 'jet':
+        this.noise(1.3, 0.2, 500, { type: 'bandpass', q: 0.8, sweepTo: 3200, send: 0.4 });
+        this.tone(420, 150, 1.2, 'sawtooth', 0.025, { attack: 0.4, send: 0.3 });
+        break;
+      case 'saucer':
+        for (let i = 0; i < 5; i++) this.tone(i % 2 ? 620 : 440, i % 2 ? 440 : 620, 0.3, 'sine', 0.045, { delay: i * 0.28, attack: 0.05, send: 0.8 });
+        break;
       case 'sting':
+        this.noise(0.12, 0.2, 5000, { type: 'highpass', send: 0.5 });
         this.tone(220, 210, 0.6, 'sawtooth', 0.05, { send: 0.4 });
         this.tone(233, 222, 0.6, 'sawtooth', 0.04, { send: 0.4 });
         this.tone(55, 40, 0.6, 'sine', 0.16);
@@ -263,6 +321,26 @@ export class Synth {
     osc.connect(g).connect(this.out(o.pan ?? 0, o.send ?? 0.12));
     osc.start(t);
     osc.stop(t + dur + 0.05);
+  }
+
+  /** Two-operator FM strike: bells, glass and struck metal. */
+  private fm(f: number, ratio: number, index: number, dur: number, vol: number, o: ToneOpt = {}) {
+    const ac = this.ac!, t = ac.currentTime + (o.delay ?? 0), car = ac.createOscillator(), mod = ac.createOscillator(), idx = ac.createGain(), g = ac.createGain();
+    car.frequency.value = f;
+    mod.frequency.value = f * ratio;
+    idx.gain.setValueAtTime(f * index, t);
+    idx.gain.exponentialRampToValueAtTime(f * 0.02, t + dur * 0.7);
+    mod.connect(idx).connect(car.frequency);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    car.connect(g).connect(this.out(o.pan ?? 0, o.send ?? 0.2));
+    for (const n of [car, mod]) { n.start(t); n.stop(t + dur + 0.05); }
+  }
+
+  /** Falling debris: a handful of tiny random clicks after an explosion. */
+  private crackle(dur: number, vol: number, pan: number) {
+    for (let i = 0; i < 5; i++) this.tone(200 + rand() * 900, 90, 0.025, 'square', vol * 0.25 * (1 - i / 6), { pan, delay: 0.08 + rand() * dur });
   }
 
   /** Filtered white noise burst, optionally sweeping the filter. */

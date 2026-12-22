@@ -51,7 +51,7 @@ export function updBoss(sim: Sim, e: Enemy, dt: number, dx: number, dy: number, 
   e.y = clamp(e.y, 16, H - 16);
   switch (def.id) {
     case 0: // Capitão Égide: shield fan + charge that ends in a ring
-      if ((e.cdA -= dt) <= 0) { e.cdA = 0.95; fan(sim, e.x, e.y, a, 7, 0.17, 86, 3, col, BOSS_DMG); }
+      if ((e.cdA -= dt) <= 0) { e.cdA = 0.95; fan(sim, e.x, e.y, a, 7, 0.17, 86, 3, col, BOSS_DMG); sim.sfx('volley', e.x); }
       if ((e.cdB -= dt) <= 0 && !(e.charging > 0)) { e.cdB = 5.2; e.charging = 0.85; e.ca = a; }
       if (e.charging > 0) {
         e.charging -= dt;
@@ -73,6 +73,7 @@ export function updBoss(sim: Sim, e: Enemy, dt: number, dx: number, dy: number, 
         ring(sim, e.x, e.y, 22, 56, 3, col, BOSS_DMG, e.ro);
         ring(sim, e.x, e.y, 22, 40, 3, 0xffde59, BOSS_DMG, e.ro + TAU / 44);
         e.ro += 0.13;
+        sim.sfx('volley', e.x);
       }
       if ((e.cdB -= dt) <= 0) { e.cdB = 4.8; s.hazards.push({ type: 'shock', x: e.x, y: e.y + 12, r: 4, hit: false, done: false }); s.shake = 8; sim.sfx('big'); }
       break;
