@@ -3,6 +3,16 @@
 ## Changelog
 
 ### Não lançado
+- **Tela de título de verdade:** cena animada em pixel art com menu (Jogar, História, Controles, Efeitos, Música), navegação por setas e opções salvas. Pausa e fim de jogo ganham botão Menu.
+- **Cutscene da origem** (~59 s, 10 cenas, legendas, sons e trilha próprios). Toca antes da primeira partida; dá para avançar cena a cena ou pular.
+- **Sprites e animações refeitos do zero:** Ômega, inimigos e heróis agora são figuras posadas, com volume, luz e muito mais quadros (voo em quatro direções, raio mirado, apagar, teleporte, dano e morte; inimigos andam e atiram; heróis têm ataque e especial).
+- **Impacto:** bloom, congelamento curto, câmera lenta, zoom, explosões animadas, projéteis com forma própria por facção e círculo rúnico atrás dos chefes.
+- **Entrada de herói** com retrato em tela, contador de **sequência**, **raspões** e placas do HUD que ficam transparentes quando atrapalham.
+- **Trilha nova** com melodia, viradas e um tema para cada herói; efeitos com mais camadas.
+- **Ômega redesenhado** como um ser azul luminoso e sereno, com marca Ω dourada na testa e dois elétrons orbitando: 12 quadros de respiração, 4 de conjurar o Raio Cósmico e vira para o lado da mira. Brilho, aura, raio, rajadas e anéis dos poderes passam para azul-gelo.
+- **Arte:** inimigos redesenhados com pixels emissivos (visores, olhos, faróis, motores) que brilham no escuro, 2 quadros de animação (passos, esteiras, chamas, luzes) e humanoides virando para Ômega. Sombras sob todos os personagens, marcas de queimado com brasas onde inimigos morrem, poeira no ar e luz de lanterna centrada em Ômega (estilo 20 Minutes Till Dawn). Chão novo de placas de concreto com entulho, sacos de areia, tambores, poças e círculo de alvo.
+- **HUD:** placas com borda de pixel e cantoneiras douradas, retrato de Ômega, vida e chefe com barra segmentada e rastro de dano, retrato do herói na barra do chefe, marcadores de nível de ameaça, segundos de recarga e clarão quando um poder volta, vinheta vermelha com vida baixa, aviso de chefe com faixas de alerta, cartas de evolução animadas com destaque para poder novo e último nível.
+- **Som:** mixagem com compressor e reverb, panorama estéreo pela posição na arena e variação de afinação. Sons novos para acerto, morte de inimigo pequeno, Escudo de Fase, evolução oferecida e escolhida, sirene de chefe, herói derrotado, aviso de laser, Parar o Tempo (e a volta), Chuva de Estrelas, fim de jogo, início e interface. **Trilha procedural** que cresce com a ameaça, muda na luta contra chefes, ganha batimento cardíaco com vida baixa e fica abafada com o tempo parado.
 - Sprites de Ômega e de todas as facções redesenhados com contornos, volumes e materiais mais legíveis; os quatro chefes ganham silhuetas próprias, mantendo tamanhos e colisões.
 - HUD refeito no estilo de Vampire Survivors e 20 Minutes Till Dawn: barra de XP no topo, vida com coração, inventário de poderes e passivas com ícones e nível, cronômetro central, barra de poderes com recarga circular e barrinha de vida sob Ômega.
 - Tela de evolução em lista vertical com ícones e o inventário atual.

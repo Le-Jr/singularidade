@@ -2,7 +2,7 @@
 import { updBoss } from './bosses.ts';
 import { damagePlayer, fan, hurt, ring, shoot } from './combat.ts';
 import { BULLET, ENEMY_BASE, UNLOCK } from './data/enemies.ts';
-import { boom, part } from './fx.ts';
+import { blast, boom, part } from './fx.ts';
 import type { Sim } from './Sim.ts';
 import { dmScale } from './state.ts';
 import type { Enemy, EnemyType } from './types.ts';
@@ -95,7 +95,7 @@ export function updEnemy(sim: Sim, e: Enemy, dt: number) {
   switch (e.type) {
     case 'soldier':
       keep(e, dx, dy, d, 85, 30, dt);
-      if ((e.cd -= dt) <= 0) { e.cd = 1.6 + r() * 0.7; shoot(sim, e.x, e.y, a, 72, 2, BULLET.soldier, 20); }
+      if ((e.cd -= dt) <= 0) { e.cd = 1.6 + r() * 0.7; shoot(sim, e.x, e.y, a, 72, 2, BULLET.soldier, 20); sim.sfx('gun', e.x); }
       break;
     case 'tank':
       keep(e, dx, dy, d, 130, 14, dt);
@@ -103,6 +103,7 @@ export function updEnemy(sim: Sim, e: Enemy, dt: number) {
       if ((e.cd -= dt) <= 0) {
         e.cd = 2.7 + r();
         fan(sim, e.x + Math.cos(e.ang) * 9, e.y + Math.sin(e.ang) * 9, e.ang, 3, 0.26, 62, 3, BULLET.tank, 34);
+        sim.sfx('cannon', e.x);
         s.shake = Math.max(s.shake, 1.5);
       }
       if (s.t > 150 && (e.cd2 -= dt) <= 0) { e.cd2 = 8 + r() * 3; spawnEnemy(sim, 'missile', e.x, e.y); }
@@ -124,7 +125,7 @@ export function updEnemy(sim: Sim, e: Enemy, dt: number) {
       e.x += (ddx / dd) * step;
       e.y += (ddy / dd) * step;
       if ((e.cd -= dt) <= 0) { e.cd = 2.1 + r(); e.burst = 3; e.bt = 0; }
-      if (e.burst > 0 && (e.bt -= dt) <= 0) { e.bt = 0.11; e.burst--; shoot(sim, e.x, e.y, a, 118, 2, BULLET.agent, 20); }
+      if (e.burst > 0 && (e.bt -= dt) <= 0) { e.bt = 0.11; e.burst--; shoot(sim, e.x, e.y, a, 118, 2, BULLET.agent, 20); sim.sfx('gun', e.x); }
       break;
     }
     case 'missile': {
@@ -133,10 +134,11 @@ export function updEnemy(sim: Sim, e: Enemy, dt: number) {
       e.x += Math.cos(e.ang) * sp * dt;
       e.y += Math.sin(e.ang) * sp * dt;
       part(sim, e.x - Math.cos(e.ang) * 4, e.y - Math.sin(e.ang) * 4, (fxRnd() - 0.5) * 10, (fxRnd() - 0.5) * 10, 0.35, fxRnd() < 0.5 ? 0xffb23e : 0x8a8a8a);
-      if (e.t > 7) { e.dead = true; boom(sim, e.x, e.y, 10, [0xffb23e, 0xff5a3c]); }
+      if (e.t > 7) { e.dead = true; boom(sim, e.x, e.y, 10, [0xffb23e, 0xff5a3c]); blast(sim, e.x, e.y, 9); }
       if (d < e.r + 4 && P.inv <= 0) {
         e.dead = true;
         boom(sim, e.x, e.y, 16, [0xffb23e, 0xff5a3c, 0xffffff]);
+        blast(sim, e.x, e.y, 14);
         damagePlayer(sim, 55 * dmScale(s));
         s.shake = 5;
       }
@@ -147,6 +149,7 @@ export function updEnemy(sim: Sim, e: Enemy, dt: number) {
       if ((e.cd -= dt) <= 0) {
         e.cd = 2.8 + r() * 0.6;
         ring(sim, e.x, e.y, 12 + Math.min(10, (s.t / 30) | 0), 46, 2, BULLET.mason, 22, e.sa);
+        sim.sfx('chime', e.x);
         e.sa += 0.25;
       }
       break;

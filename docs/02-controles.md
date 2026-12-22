@@ -35,10 +35,21 @@ O modo toque liga automaticamente em telas sem ponteiro fino, ou no primeiro toq
 | Botão **PARAR TEMPO** | Aparece depois de desbloquear o poder |
 | Tocar numa carta | Escolher evolução |
 
-O jogo é só horizontal (16:9). No celular deitado ele ocupa a tela inteira, sem margens; ao tocar em DESPERTAR entra em tela cheia e, onde o navegador permite (Android), trava a tela na horizontal. Com o celular em pé aparece a tela "Gire o celular" no lugar do jogo, e uma partida em andamento é pausada.
+O jogo é só horizontal (16:9). No celular deitado ele ocupa a tela inteira, sem margens; ao tocar em JOGAR (ou HISTÓRIA) entra em tela cheia e, onde o navegador permite (Android), trava a tela na horizontal. Com o celular em pé aparece a tela "Gire o celular" no lugar do jogo, e uma partida em andamento é pausada.
 
 No celular, a barra de poderes do HUD é trocada por botões redondos de 72 px em grade 2 × 2 no canto inferior direito (Tempo e Teleporte em cima, Apagar e Raio embaixo), com o mesmo ícone de cada poder. Enquanto o poder recarrega, um setor escuro gira sobre o botão, como na barra do desktop.
 
 ## Som
 
-O áudio só começa depois da primeira interação (clicar em **DESPERTAR**), por regra dos navegadores. A tecla `M` funciona a qualquer momento.
+O áudio só começa depois da primeira interação (qualquer clique, toque ou tecla na tela de título), por regra dos navegadores. A tecla `M` silencia tudo a qualquer momento; as opções **Efeitos** e **Música** do menu ligam e desligam cada parte e ficam salvas no navegador.
+
+## Menu e cutscene
+
+| Ação | Desktop | Celular |
+|---|---|---|
+| Navegar no menu | Setas ↑ ↓ ou mouse | Toque |
+| Escolher | Enter, Espaço ou clique | Toque |
+| Próxima cena da história | Clique, Enter ou Espaço | Toque na cena |
+| Pular a história | Esc ou botão **Pular** | Botão **Pular** |
+
+A história toca sozinha só na primeira vez que você aperta **Jogar**; depois fica no botão **História**.

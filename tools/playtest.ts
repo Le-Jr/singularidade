@@ -28,7 +28,21 @@ watch(page);
 await page.goto(url);
 await page.waitForTimeout(1200);
 await shot(page, '01-menu');
+await page.click('#ctlBtn');
+await page.waitForTimeout(150);
+await shot(page, '01a-controls');
+await page.click('#ctlBack');
+// First "Jogar" plays the story cutscene: one screenshot per shot, then Esc skips straight into the run
 await page.click('#startBtn');
+const cuts: [string, number][] = [['base', 3], ['camara', 3.4], ['falha', 4.2], ['desfeito', 1.9], ['reforma', 2.6], ['reforma', 4.9], ['olhos', 1.8], ['medo', 2.9], ['exercitos', 4.4], ['herois', 3.6], ['titulo', 2.5]];
+for (const [i, [name, t]] of cuts.entries()) {
+  await game(page, `g.cut.seekShot('${name}', ${t})`);
+  await page.waitForTimeout(350);
+  await shot(page, `01b-cut-${String(i + 1).padStart(2, '0')}-${name}`);
+}
+await page.keyboard.press('Escape');
+await page.waitForTimeout(100);
+if (!(await game(page, 'g.running'))) errors.push('Esc did not skip the cutscene into a run');
 await page.mouse.move(900, 300);
 await page.keyboard.down('d');
 await page.waitForTimeout(1000);
@@ -42,7 +56,9 @@ await page.waitForTimeout(50);
 await shot(page, '03-erase');
 // Fast-forward to the first hero with every unlockable power
 await game(page, 'Object.assign(g.state.up, { time: 1, clones: 2, meteor: 2, phase: 1 }), Object.assign(g.state.lv, { time: 1, clone: 2, meteor: 2, phase: 1, beam: 1, aura: 4, regen: 2 }), g.state.P.max = g.state.P.hp = 1e9, g.state.t = 69.5');
-await page.waitForTimeout(3500);
+await page.waitForTimeout(1300);
+await shot(page, '04a-cutin');
+await page.waitForTimeout(4200);
 await shot(page, '04-boss');
 await page.keyboard.press('q');
 await page.waitForTimeout(300);
@@ -55,6 +71,14 @@ await game(page, 'g.state.P.max = 1000, g.state.P.hp = 1, g.state.P.inv = 0, g.s
 await page.waitForTimeout(5000);
 await shot(page, '07-over');
 const stats = await game(page, '({ t: g.state.t, kills: g.state.kills, over: g.state.over, fps: Math.round(g.game.loop.actualFps) })');
+// Back to the title from the game-over screen; the story is not replayed on the next "Jogar"
+await page.click('#menuBtn');
+await page.waitForTimeout(400);
+await shot(page, '07b-title-again');
+if (await page.isHidden('#menu')) errors.push('MENU on the game-over screen did not open the title');
+await page.click('#startBtn');
+await page.waitForTimeout(100);
+if (!(await game(page, 'g.running')) || (await page.isVisible('#cutOv'))) errors.push('second "Jogar" should start a run without the cutscene');
 
 // Phone run (touch controls), landscape
 const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
@@ -63,6 +87,11 @@ await phone.goto(url);
 await phone.waitForTimeout(800);
 await shot(phone, '08-mobile-menu');
 await phone.tap('#startBtn');
+await phone.waitForTimeout(300);
+await game(phone, "g.cut.seekShot('olhos', 2.5)");
+await phone.waitForTimeout(400);
+await shot(phone, '08b-mobile-cut');
+await phone.tap('#cutSkip');
 await phone.waitForTimeout(2000);
 await game(phone, 'g.state.up.time = 1, Object.assign(g.state.lv, { time: 1, aura: 2 })');
 await phone.tap('#mErase');
@@ -79,26 +108,25 @@ await shot(phone, '11-mobile-portrait');
 if (!(await game(phone, 'g.paused'))) errors.push('run did not pause when the phone turned upright');
 await phone.setViewportSize({ width: 844, height: 390 });
 await phone.waitForTimeout(400);
-const fitW = await phone.evaluate(() => [document.querySelector('canvas')!.clientWidth, document.getElementById('stage')!.clientWidth]);
+const fitW = await phone.evaluate(() => [document.getElementById('game')!.clientWidth, document.getElementById('stage')!.clientWidth]);
 if (Math.abs(fitW[0] - fitW[1]) > 2) errors.push(`canvas ${fitW[0]}px wide in a ${fitW[1]}px stage after rotating back`);
 await shot(phone, '12-mobile-back');
 
-// Contact sheet of the actual runtime textures, enlarged with nearest-neighbor.
+// Contact sheet of the actual runtime atlases, enlarged with nearest-neighbor.
 const sprites = await page.evaluate(() => {
   const scene = (window as any).__singularidade;
-  const keys = ['player', 'soldier', 'agent', 'mason', 'tank', 'jet', 'alien', 'missile', 'boss0', 'boss1', 'boss2', 'boss3'];
-  const labels = ['Ômega', 'Soldado', 'Agente', 'Maçom', 'Tanque', 'Caça', 'Alien', 'Míssil', 'Égide', 'Valquíria', 'Titã', 'Sentinela'];
+  const cells: [string, string, number][] = [['omega', 'Ômega', 6], ['omega', 'Voo', 13], ['omega', 'Raio', 53], ['omega', 'Apagar', 67], ['soldier', 'Soldado', 2], ['agent', 'Agente', 9], ['mason', 'Maçom', 9], ['tank', 'Tanque', 0],
+    ['jet', 'Caça', 0], ['alien', 'Alien', 0], ['missile', 'Míssil', 3], ['turret', 'Torre', 3], ['boss0', 'Égide', 0], ['boss1', 'Valquíria', 9], ['boss2', 'Titã', 9], ['boss3', 'Sentinela', 9]];
   const canvas = document.createElement('canvas');
-  canvas.width = 720; canvas.height = 420;
+  canvas.width = 1280; canvas.height = 1200;
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#16121e'; ctx.fillRect(0, 0, 720, 420);
-  keys.forEach((key, i) => {
-    const img = scene.textures.get('spr:' + key).getSourceImage();
-    const x = (i % 4) * 180, y = Math.floor(i / 4) * 140;
-    ctx.drawImage(img, x + (180 - img.width * 5) / 2, y + 12, img.width * 5, img.height * 5);
-    ctx.fillStyle = '#f1e8d4'; ctx.font = '14px monospace'; ctx.textAlign = 'center';
-    ctx.fillText(labels[i], x + 90, y + 116);
+  ctx.fillStyle = '#16121e'; ctx.fillRect(0, 0, 1280, 1200);
+  cells.forEach(([key, label, frame], i) => {
+    const f = scene.textures.getFrame('fig:' + key, frame), z = f.width > 40 ? 4 : 6, x = (i % 4) * 320, y = Math.floor(i / 4) * 300;
+    ctx.drawImage(f.source.image, f.cutX, f.cutY, f.width, f.height, x + (320 - f.width * z) / 2, y + (270 - f.height * z) / 2, f.width * z, f.height * z);
+    ctx.fillStyle = '#f1e8d4'; ctx.font = '16px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(label, x + 160, y + 285);
   });
   return canvas.toDataURL('image/png').split(',')[1];
 });

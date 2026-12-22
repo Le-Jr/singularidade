@@ -16,7 +16,7 @@ Keep the game's voice: enemies are human/alien forces trying to stop Ômega; bos
 3. **Spawning:** add `{ type, at, weight }` to `UNLOCK`. If it introduces a new phase, add a tier to `THREATS` (the HUD banner "Nova ameaça" is automatic).
 4. **Spawn setup:** if it needs per-instance fields, set them in `spawnEnemy()` (`src/sim/enemies.ts`) using `sim.rnd()`. Reuse the generic fields on `Enemy` (`cd`, `cd2`, `sa`, `ang`, `oa`, `od`, `tx`, `ty`, `vx`, `dir`, `burst`, `bt`) before adding new ones; if you add one, also add it to `blankEnemy()`.
 5. **Behavior:** add a `case` in `updEnemy()`. Building blocks: `keep(e, dx, dy, d, wantDist, speed, dt)` to hold distance and strafe; `shoot`, `fan`, `ring` from `combat.ts` (they apply damage and speed scaling); `spawnEnemy` for summons. Timers count down with `(e.cd -= dt) <= 0`. Cosmetic trails use `part(...)` with `fxRnd()`.
-6. **Art:** add pixel rows + palette to `ENEMY_ART` in `src/render/art.ts` (texture key `spr:<type>` and the flash silhouette are generated automatically). Special drawing (turret, beam, rotation) goes in `WorldView.drawEnemies()`.
+6. **Art:** add a figure with a `walk` clip (and `fire` if it shoots) to `ENEMY_FIG` in `src/render/figures.ts` (atlas `TEX.enemy(type)`, flash and halo are automatic; format in `pixel-art-and-sfx`). Special drawing (turret, beam) goes in `WorldView.drawEnemies()`.
 7. **Death colors (optional):** `DEATH_COLORS` in `combat.ts`.
 8. **Test:** in `tests/sim.test.ts`, spawn it with `sim.spawn('<type>', x, y)`, step a few seconds, assert its signature behavior (shoots, moves, dies to erase).
 9. **Docs:** `docs/04-inimigos.md` (table + behavior), `docs/01-visao-geral.md` (threat table) if a tier was added, `docs/09-arte-e-audio.md` (sprite + bullet color).
@@ -24,10 +24,10 @@ Keep the game's voice: enemies are human/alien forces trying to stop Ômega; bos
 ## New boss (super-hero)
 
 1. **Def:** append to `BOSSES` in `src/sim/data/bosses.ts`: `{ id, name, sub, scale, r, hp, col, glow }`. `id` must equal its index. Bosses cycle in array order, so appending changes the cycle length (the "Nv 2" tag uses `BOSSES.length`).
-2. **Palette:** append to `BOSS_PALETTES` in `src/render/art.ts` (same index). Keys of the shared `HERO_ROWS` template: `h` hair/helmet, `s` skin, `e` eyes, `c`/`C` cape/suit dark/light, `a` emblem, `S` shoulders, `l` legs, `b` boots. Need a different silhouette? Add a dedicated rows array and branch in `buildTextures`.
+2. **Art and theme:** append a figure with `idle`, `attack` and `special` clips to `BOSS_FIG` in `src/render/figures.ts` and a song to `BOSS_SONGS` in `src/audio/Music.ts` (same index). The cut-in and the HUD portrait come from the figure; check the crop in `ui/icons.ts` and `Hud.showBoss`.
 3. **Attacks:** add a `case <id>` in `updBoss()` (`src/sim/bosses.ts`). Convention: `cdA` = main pattern (fast, bullets), `cdB` = special (telegraphed). Use `BOSS_DMG` for bullet damage. Telegraph anything big (the laser warns for 0.75 s). Bosses have a 3 s entrance and are clamped to the arena.
 4. **New hazard kind?** Add a variant to `Hazard` in `types.ts`, update it in `updateHazards()` and draw it in `WorldView.drawHazards()`. Hazards are cleared on boss death.
-5. **Per-boss visuals:** extra overlays (Égide's shield, Sentinela's visor) go in `WorldView.drawEnemies()` under `if (def.id === N)`.
+5. **Per-boss visuals:** extra overlays (Égide's shield, Sentinela's visor) go in `WorldView.drawBoss()` under `if (def.id === N)`.
 6. **Test:** set `sim.s.bossCount = <index>` and `sim.s.t = sim.s.nextBoss`, step, assert `sim.s.boss.def.name`.
 7. **Docs:** `docs/05-chefes.md` (section with stats, attacks and "Como vencer").
 

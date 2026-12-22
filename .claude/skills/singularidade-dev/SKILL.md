@@ -33,15 +33,22 @@ src/
     upgrades.ts         queueUpgrade, openUpgrade, chooseUpgrade
     fx.ts               particles, rings, floating texts (cosmetic, but stored in state)
   render/
-    art.ts              pixel-art sprite data (string rows + palettes)
+    rig.ts              pixel-art rasterizer: posed volumes → shaded sprite + emissive mask, any scale (pure TS)
+    figures.ts          every character as pose functions and clips (OMEGA, ENEMY_FIG, TURRET, SHIELD, BOSS_FIG)
+    iconArt.ts          16×16 HUD icons drawn with the rig
     textures.ts         builds all textures at boot from code (sprites, flash silhouettes, bullets, ground, glow, vignette)
     WorldView.ts        draws GameState each frame with pooled Images + Graphics; never mutates state
   input/Controls.ts     keyboard, mouse, touch joystick, mobile DOM buttons → SimInput
-  audio/Synth.ts        Web Audio synthesizer, play(SfxKey), beam drone
+  audio/Synth.ts        Web Audio synthesizer: mix bus (compressor + reverb), play(SfxKey, x?) with stereo pan, beam drone
+  audio/Music.ts        procedural step-sequencer soundtrack driven by setMood() from GameScene
   ui/Hud.ts             DOM HUD + overlays (markup in index.html, styles in src/style.css)
-  ui/icons.ts           rasterizes ICON_ART (render/art.ts) to data URLs for HUD <img>s
+  ui/icons.ts           icons and portrait crops as data URLs for HUD <img>s
+  ui/pixels.ts          bakes figures to DOM canvases (icons, title, cutscene, boss cut-in)
+  ui/scenery.ts         2D-canvas painting helpers for the title and cutscene
+  ui/TitleScreen.ts     animated title scene behind the main menu
+  ui/Cutscene.ts        origin-story cutscene (shots as data; seekShot(id, t) for playtests)
   ui/orientation.ts     landscape on phones: fullscreen + orientation lock, "rotate your phone" screen in portrait
-tests/                  vitest, sim only
+tests/                  vitest: sim rules, and figures (every frame baked, none empty or clipped)
 tools/balance.ts        headless bot runs → survival stats (npm run sim)
 tools/playtest.ts       headless Chromium → screenshots in .playtest/ (npm run playtest)
 legacy/                 the original single-file vanilla JS version, kept as reference

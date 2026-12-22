@@ -20,32 +20,37 @@
   <div id="stage">
     <canvas id="game" aria-label="Arena do jogo Singularidade"></canvas>
     <div id="hud">
+      <div id="lowHp"></div>
       <div id="xpTop"><i id="xpBar" style="width:0"></i><b id="lvlTxt" class="lbl">Nv 1</b></div>
-      <div id="hpBox">
-        <img class="ico" data-icon="heart" alt="">
-        <div class="bar hp"><i id="hpBar"></i><b id="hpTxt" class="lbl">1000</b></div>
+      <div id="status" class="plate">
+        <div class="portrait"><img class="ico" data-icon="omega" alt=""></div>
+        <div class="statCol">
+          <div class="who lbl">Ômega <img class="ico" data-icon="heart" alt=""></div>
+          <div class="bar hp"><i class="lag" id="hpLag"></i><i id="hpBar"></i><b id="hpTxt" class="lbl">1000</b></div>
+        </div>
       </div>
       <div id="inv" aria-label="Poderes e evoluções">
         <div class="invRow" id="invPowers"></div>
         <div class="invRow" id="invPassive"></div>
       </div>
-      <div id="clock">
+      <div id="clock" class="plate">
         <div id="time">00:00</div>
-        <div id="threat" class="lbl fs">Ameaça: <b id="threatTxt">Exército</b></div>
+        <div id="threat" class="lbl fs"><b id="threatTxt">Exército</b></div>
+        <div id="pips" aria-hidden="true"></div>
       </div>
       <div id="bossBox" hidden>
-        <div id="bossName" class="lbl fs">Chefe</div>
-        <div class="bar"><i id="bossBar"></i></div>
+        <div class="bossHead"><img class="ico" id="bossIco" alt=""><div id="bossName" class="lbl fs">Chefe</div><img class="ico" data-icon="skull" alt=""></div>
+        <div class="bar"><i class="lag" id="bossLag"></i><i id="bossBar"></i></div>
       </div>
-      <div id="stats">
+      <div id="stats" class="plate">
         <div class="lbl fs"><b id="killTxt">0</b><img class="ico" data-icon="skull" alt="Abates"></div>
         <div class="lbl fs"><b id="scoreTxt">0</b><img class="ico" data-icon="star" alt="Pontos"></div>
       </div>
       <div id="powers">
         <div class="ab" id="pwBeam"><img class="ico" data-icon="beam" alt=""><span class="k">Clique</span><span class="n lbl">Raio</span></div>
-        <div class="ab" id="pwErase"><img class="ico" data-icon="erase" alt=""><div class="cd" id="cdErase"></div><span class="k">Espaço</span><span class="n lbl">Apagar</span></div>
-        <div class="ab" id="pwTp"><img class="ico" data-icon="tp" alt=""><div class="cd" id="cdTp"></div><span class="k">Shift</span><span class="n lbl">Teleporte</span></div>
-        <div class="ab" id="pwTime" hidden><img class="ico" data-icon="time" alt=""><div class="cd" id="cdTime"></div><span class="k">Q</span><span class="n lbl">Tempo</span></div>
+        <div class="ab" id="pwErase"><img class="ico" data-icon="erase" alt=""><div class="cd" id="cdErase"></div><b class="t" id="tErase"></b><span class="k">Espaço</span><span class="n lbl">Apagar</span></div>
+        <div class="ab" id="pwTp"><img class="ico" data-icon="tp" alt=""><div class="cd" id="cdTp"></div><b class="t" id="tTp"></b><span class="k">Shift</span><span class="n lbl">Teleporte</span></div>
+        <div class="ab" id="pwTime" hidden><img class="ico" data-icon="time" alt=""><div class="cd" id="cdTime"></div><b class="t" id="tTime"></b><span class="k">Q</span><span class="n lbl">Tempo</span></div>
       </div>
       <div id="mob" hidden>
         <button class="mb" id="mTime" type="button" hidden><img class="ico" data-icon="time" alt=""><span class="n">Tempo</span></button>
@@ -53,14 +58,32 @@
         <button class="mb" id="mErase" type="button"><img class="ico" data-icon="erase" alt=""><span class="n">Apagar</span></button>
         <button class="mb" id="mTp" type="button"><img class="ico" data-icon="tp" alt=""><span class="n">Teleporte</span></button>
       </div>
+      <div id="combo" aria-hidden="true"><b id="comboN">0</b><span class="lbl">Sequência</span><i id="comboBar"></i></div>
+      <div id="cutin" aria-live="polite">
+        <div class="band"></div>
+        <canvas id="cutArtB" aria-hidden="true"></canvas>
+        <div class="txt"><div class="lbl fs warn">Alerta · super-herói</div><div id="cutName">—</div><div id="cutSub" class="lbl fs"></div></div>
+      </div>
       <div id="banner"><div id="bTitle" class="lbl">—</div><div id="bSub" class="lbl fs"></div></div>
     </div>
 
-    <div class="ov" id="menu">
-      <div class="card">
+    <div class="ov title" id="menu">
+      <canvas id="menuArt" aria-hidden="true"></canvas>
+      <div class="titleCol" id="titleMain">
         <div class="kick lbl">Zona de Teste 7 · 03:14 da manhã</div>
-        <h1>SINGULA<span>RIDADE</span></h1>
-        <p class="lead">Um reator falhou com você dentro. Você voltou como <b style="color:var(--gold)">ÔMEGA</b>, algo além do humano. Agora o exército, a força aérea, o serviço secreto, sociedades secretas, alienígenas e os maiores heróis do mundo querem te parar.</p>
+        <h1 class="logo">SINGULA<span>RIDADE</span></h1>
+        <p class="tagline">Você é <b>Ômega</b>. O mundo inteiro quer te parar.</p>
+        <nav class="menuList" aria-label="Menu principal">
+          <button class="mbtn primary" id="startBtn" type="button">Jogar</button>
+          <button class="mbtn" id="storyBtn" type="button">História</button>
+          <button class="mbtn" id="ctlBtn" type="button">Controles</button>
+          <button class="mbtn" id="sfxBtn" type="button">Efeitos: <b>ligados</b></button>
+          <button class="mbtn" id="musBtn" type="button">Música: <b>ligada</b></button>
+        </nav>
+        <div class="best lbl" id="bestTxt"></div>
+      </div>
+      <div class="titleCol" id="ctlPanel" hidden>
+        <h2 class="lbl">Controles</h2>
         <dl class="ctl" id="ctlDesk">
           <dt>WASD / SETAS</dt><dd>Flutuar pela arena</dd>
           <dt>MOUSE</dt><dd>Mirar as rajadas de energia (infinitas)</dd>
@@ -80,15 +103,23 @@
           <dt>TELEPORTE</dt><dd>Salta na direção do movimento</dd>
           <dt>EVOLUÇÃO</dt><dd>A cada herói derrotado e a cada 5 níveis, escolha 1 de 3 poderes</dd>
         </dl>
-        <button class="btn" id="startBtn" type="button">DESPERTAR</button>
-        <div class="best lbl" id="bestTxt"></div>
+        <nav class="menuList"><button class="mbtn" id="ctlBack" type="button">Voltar</button></nav>
       </div>
+    </div>
+
+    <div class="ov cut" id="cutOv" hidden>
+      <canvas id="cutArt" aria-label="Cena da história"></canvas>
+      <div id="cutTitle" hidden><h1 class="logo">SINGULA<span>RIDADE</span></h1></div>
+      <div id="cutCap" aria-live="polite"></div>
+      <button id="cutSkip" class="lbl" type="button">Pular ›</button>
+      <div id="cutHint" class="lbl"><span class="desk">Clique ou Enter: avançar · Esc: pular</span><span class="mob">Toque: avançar</span></div>
     </div>
 
     <div class="ov" id="pauseOv" hidden>
       <div class="card" style="text-align:center;align-items:center">
         <h1 style="font-size:max(22px,calc(var(--u)*20))">PAUSA</h1>
         <button class="btn" id="resumeBtn" type="button" style="align-self:center">CONTINUAR</button>
+        <button class="btn ghost" id="quitBtn" type="button" style="align-self:center">MENU</button>
       </div>
     </div>
 
@@ -113,10 +144,11 @@
           <div class="st lbl"><span>Abates</span><b id="oKills">0</b></div>
           <div class="st lbl"><span>Apagados</span><b id="oErased">0</b></div>
           <div class="st lbl"><span>Heróis</span><b id="oHeroes">0</b></div>
+          <div class="st lbl"><span>Raspões</span><b id="oGraze">0</b></div>
           <div class="st lbl"><span>Ascensão</span><b id="oLvl">1</b></div>
           <div class="st lbl"><span>Pontos</span><b id="oScore">0</b></div>
         </div>
-        <button class="btn" id="againBtn" type="button">RENASCER</button>
+        <div class="btnRow"><button class="btn" id="againBtn" type="button">RENASCER</button><button class="btn ghost" id="menuBtn" type="button">MENU</button></div>
         <div class="best lbl" id="bestTxt2"></div>
       </div>
     </div>

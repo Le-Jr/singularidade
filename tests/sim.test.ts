@@ -71,6 +71,17 @@ describe('Sim', () => {
     expect(sim.s.P.dead).toBe(true);
   });
 
+  it('counts each near miss once and never as damage', () => {
+    const sim = new Sim(3), P = sim.s.P;
+    P.inv = 0;
+    const hp = P.hp;
+    sim.s.bullets.push({ x: P.x - 20, y: P.y - 8, vx: 80, vy: 0, r: 2, col: 0xffffff, dmg: 50, dead: false, t: 0, gz: false });
+    const ev = run(sim, 0.5);
+    expect(sim.s.grazes).toBe(1);
+    expect(ev.filter(e => e.type === 'sfx' && e.key === 'graze')).toHaveLength(1);
+    expect(P.hp).toBe(hp);
+  });
+
   it('erase removes regular enemies close to Omega and doubles their score', () => {
     const sim = new Sim(9);
     const P = sim.s.P;
